@@ -370,6 +370,54 @@ describe('App welcome affordance', () => {
     expect(document.querySelector('.cm-md-active-line .cm-md-link-destination')).not.toHaveClass('cm-md-inactive-destination');
   });
 
+  it('adds task, strikethrough, and inactive image Live Preview decorations', async () => {
+    render(<App />);
+
+    fireEvent.click(screen.getByRole('button', { name: '编辑' }));
+
+    const editorContent = await screen.findByRole('textbox', { name: 'Markdown 编辑器' });
+    const editorRoot = editorContent.closest('.cm-editor') as (HTMLElement & {
+      __markdownCodeMirrorView?: {
+        state: { doc: { length: number; line(number: number): { from: number; text: string } } };
+        dispatch(spec: { changes?: { from: number; to?: number; insert: string }; selection?: { anchor: number } }): void;
+      };
+    }) | null;
+    const view = editorRoot!.__markdownCodeMirrorView!;
+
+    view.dispatch({
+      changes: {
+        from: 0,
+        to: view.state.doc.length,
+        insert:
+          '- [ ] Draft task\n- [x] Done task with ~~deleted note~~\n![Diagram](https://example.com/diagram.png)\nPlain paragraph',
+      },
+    });
+
+    const plainLine = view.state.doc.line(4);
+    view.dispatch({ selection: { anchor: plainLine.from } });
+
+    await waitFor(() => expect(document.querySelector('.cm-md-active-line')).toHaveTextContent('Plain paragraph'));
+    expect(document.querySelector('.cm-md-task-marker.cm-md-task-unchecked')).toHaveTextContent('[ ]');
+    expect(document.querySelector('.cm-md-task-marker.cm-md-task-checked')).toHaveTextContent('[x]');
+    expect(document.querySelectorAll('.cm-md-task-marker.cm-md-inactive-marker')).toHaveLength(2);
+    expect(document.querySelector('.cm-md-strikethrough')).toHaveTextContent('deleted note');
+    expect(document.querySelectorAll('.cm-md-strikethrough-marker')).toHaveLength(2);
+
+    const imagePreview = document.querySelector<HTMLImageElement>('img.cm-md-image-preview');
+    expect(imagePreview).toBeTruthy();
+    expect(imagePreview?.getAttribute('alt')).toBe('Diagram');
+    expect(imagePreview?.getAttribute('src')).toBe('https://example.com/diagram.png');
+    expect(document.querySelector('.cm-md-image-alt')).toHaveTextContent('Diagram');
+    expect(document.querySelector('.cm-md-image-destination')).toHaveTextContent('https://example.com/diagram.png');
+    expect(document.querySelector('.cm-md-image-destination')).toHaveClass('cm-md-inactive-destination');
+
+    const imageLine = view.state.doc.line(3);
+    view.dispatch({ selection: { anchor: imageLine.from + imageLine.text.indexOf('Diagram') } });
+
+    await waitFor(() => expect(document.querySelector('.cm-md-active-line .cm-md-image-destination')).toHaveClass('cm-md-active-destination'));
+    expect(document.querySelector('img.cm-md-image-preview')).toBeNull();
+  });
+
   it('auto-refreshes the current native document when the source file changes', async () => {
     (window as Window & { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__ = {};
     window.__MARKDOWN_PREVIEW_REFRESH_INTERVAL_MS__ = 20;

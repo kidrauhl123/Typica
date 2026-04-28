@@ -775,6 +775,63 @@ button {
   opacity: 1;
 }
 
+.markdown-codemirror-host .cm-md-task-marker {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.35em;
+  border-radius: 0.32em;
+  color: color-mix(in srgb, var(--accent-strong), transparent 8%);
+  font-weight: 700;
+  letter-spacing: -0.08em;
+}
+
+.markdown-codemirror-host .cm-md-task-checked {
+  color: color-mix(in srgb, var(--accent-strong), transparent 2%);
+}
+
+.markdown-codemirror-host .cm-md-strikethrough {
+  color: color-mix(in srgb, var(--text-secondary), transparent 12%);
+  text-decoration: line-through;
+  text-decoration-thickness: 0.08em;
+  text-decoration-color: color-mix(in srgb, var(--text-muted), transparent 24%);
+}
+
+.markdown-codemirror-host .cm-md-strikethrough-marker {
+  color: color-mix(in srgb, var(--text-muted), transparent 62%);
+}
+
+.markdown-codemirror-host .cm-md-image-alt {
+  color: var(--accent-strong);
+  font-weight: 650;
+}
+
+.markdown-codemirror-host .cm-md-image-destination {
+  color: color-mix(in srgb, var(--text-muted), transparent 18%);
+  font-family: 'SF Mono', 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 0.9em;
+}
+
+.markdown-codemirror-host .cm-md-image-preview-card {
+  display: block;
+  width: fit-content;
+  max-width: min(100%, 520px);
+  margin: 0.58rem 0 1rem;
+  border: 1px solid color-mix(in srgb, var(--border-subtle), transparent 22%);
+  border-radius: 16px;
+  padding: 8px;
+  background: color-mix(in srgb, var(--page-bg), transparent 4%);
+  box-shadow: 0 10px 30px color-mix(in srgb, #000, transparent 91%);
+}
+
+.markdown-codemirror-host .cm-md-image-preview {
+  display: block;
+  max-width: min(100%, 500px);
+  max-height: 320px;
+  border-radius: 10px;
+  object-fit: contain;
+}
+
 .error-toast,
 .status-toast {
   position: fixed;

@@ -1455,3 +1455,58 @@ npm run tauri:build
 ### 下一步
 - 继续补齐 task checkbox、strikethrough、image/link widget 等 inline/block widgets。
 - 表格仍应作为后续重点：从源码表格行编辑逐步走向 cell-level editing。
+
+
+## 2026-04-29 00:10 CST — CodeMirror task / strikethrough / image Live Preview
+
+### 背景
+上一轮完成 active-line syntax soft hiding 后，继续补齐常见 Markdown inline/block preview 能力：任务列表、删除线和图片语法。目标仍是 Obsidian-like：非当前行更像预览，当前行保留源码可编辑感。
+
+### 实现
+- 采用 TDD：先新增 `adds task, strikethrough, and inactive image Live Preview decorations`，并确认初次因 `.cm-md-task-marker` 不存在而失败。
+- 在 `MarkdownCodeMirrorEditor.tsx` 中扩展 inline decoration：
+  - task marker：`- [ ]` / `- [x]` 中的 `[ ]` / `[x]` 标记为 `.cm-md-task-marker`，并区分 `.cm-md-task-unchecked` / `.cm-md-task-checked`；
+  - strikethrough：`~~deleted~~` 内容标记为 `.cm-md-strikethrough`，`~~` 标记为 `.cm-md-strikethrough-marker`；
+  - image syntax：`![alt](url)` 标记 alt、destination 和 image marker，并为非当前行追加 `ImagePreviewWidget` 图片预览。
+- 图片预览只在图片行非 active 时显示；光标进入图片行后隐藏 preview widget，保留 Markdown 源码可编辑。
+- 继续复用 active/inactive marker 机制：非当前行 marker/图片 URL 弱化，当前行 URL/marker 更清楚。
+- CSS 新增 task marker、删除线、图片 alt / URL、图片预览卡片样式。
+
+### 验证
+- RED：`npm run test -- src/App.test.tsx -t "adds task, strikethrough"` 初次失败，原因符合预期：`.cm-md-task-marker` 不存在。
+- GREEN：实现后 targeted test 通过。
+- 前端完整验证通过：
+  ```bash
+  npm run check && npm run test && npm run build
+  ```
+  结果：16 个 test files 通过，49 个 tests 通过。
+- 兼容扫描通过：
+  ```text
+  bad_tokens= []
+  ```
+- 浏览器交互/视觉验证通过：
+  - `.cm-md-task-marker`、`.cm-md-task-checked`、`.cm-md-task-unchecked` 均存在；
+  - `deleted note` 有删除线；
+  - 非当前图片行显示图片预览卡片；
+  - 光标进入图片行后图片 preview widget 隐藏，URL/marker 进入 active 状态；
+  - console 无 JS errors。
+- 浏览器截图：
+  ```text
+  /Users/zuiyou/.hermes/profiles/feishu-bot-3/cache/screenshots/browser_screenshot_9c1777cf800c420ba177c8a37dcbb48a.png
+  ```
+- Rust/Tauri 验证通过：
+  ```bash
+  cargo +stable fmt --manifest-path src-tauri/Cargo.toml
+  cargo +stable test --manifest-path src-tauri/Cargo.toml
+  cargo +stable check --manifest-path src-tauri/Cargo.toml
+  cargo +stable clippy --manifest-path src-tauri/Cargo.toml -- -D warnings
+  npm run tauri:build
+  ```
+- 打包产物：
+  ```text
+  /Users/zuiyou/github/MarkdownPreview/src-tauri/target/release/bundle/macos/MarkdownPreview.app
+  ```
+
+### 下一步
+- 任务列表下一轮可继续从“marker 装饰”升级为更像 checkbox 的 replacement/widget，但需要谨慎处理点击切换、selection、undo 和文档修改。
+- 继续推进链接预览、图片本地路径安全显示策略，以及表格 cell-level editing。

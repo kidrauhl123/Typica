@@ -3,7 +3,7 @@ import { defaultKeymap, history, historyKeymap } from '@codemirror/commands';
 import { markdown } from '@codemirror/lang-markdown';
 import { EditorState, RangeSetBuilder } from '@codemirror/state';
 import type { Extension } from '@codemirror/state';
-import { Decoration, EditorView, ViewPlugin, keymap } from '@codemirror/view';
+import { Decoration, EditorView, ViewPlugin, WidgetType, keymap } from '@codemirror/view';
 import type { DecorationSet, ViewUpdate } from '@codemirror/view';
 
 export type MarkdownCodeMirrorEditorProps = {
@@ -66,6 +66,12 @@ type InlineDecorationRange = {
   className: string;
 };
 
+type ImagePreviewRange = {
+  position: number;
+  alt: string;
+  src: string;
+};
+
 type ClaimedRange = {
   from: number;
   to: number;
@@ -84,6 +90,35 @@ function claimInlineSyntaxSpan(claimed: ClaimedRange[], from: number, to: number
   claimed.push({ from, to });
 }
 
+class ImagePreviewWidget extends WidgetType {
+  constructor(
+    private readonly src: string,
+    private readonly alt: string,
+  ) {
+    super();
+  }
+
+  eq(other: ImagePreviewWidget) {
+    return other.src === this.src && other.alt === this.alt;
+  }
+
+  toDOM() {
+    const wrapper = document.createElement('span');
+    wrapper.className = 'cm-md-image-preview-card';
+    const image = document.createElement('img');
+    image.className = 'cm-md-image-preview';
+    image.alt = this.alt;
+    image.src = this.src;
+    image.loading = 'lazy';
+    wrapper.appendChild(image);
+    return wrapper;
+  }
+
+  ignoreEvent() {
+    return true;
+  }
+}
+
 function collectCodeSpanDecorations(text: string, ranges: InlineDecorationRange[], claimed: ClaimedRange[]) {
   const codePattern = /`([^`\n]+)`/g;
   for (const match of text.matchAll(codePattern)) {
@@ -96,6 +131,36 @@ function collectCodeSpanDecorations(text: string, ranges: InlineDecorationRange[
     addInlineRange(ranges, start, start + 1, 'cm-md-inline-marker cm-md-code-marker');
     addInlineRange(ranges, start + 1, end - 1, 'cm-md-inline-code');
     addInlineRange(ranges, end - 1, end, 'cm-md-inline-marker cm-md-code-marker');
+  }
+}
+
+function collectImageDecorations(
+  text: string,
+  ranges: InlineDecorationRange[],
+  claimed: ClaimedRange[],
+  imagePreviews: ImagePreviewRange[],
+) {
+  const imagePattern = /!\[([^\]\n]*)\]\(([^)\n]+)\)/g;
+  for (const match of text.matchAll(imagePattern)) {
+    const full = match[0];
+    const alt = match[1];
+    const destination = match[2];
+    const start = match.index ?? 0;
+    const end = start + full.length;
+    if (!rangeIsFree(start, end, claimed)) continue;
+
+    const altStart = start + 2;
+    const altEnd = altStart + alt.length;
+    const destinationStart = altEnd + 2;
+    const destinationEnd = destinationStart + destination.length;
+
+    claimInlineSyntaxSpan(claimed, start, end);
+    addInlineRange(ranges, start, altStart, 'cm-md-inline-marker cm-md-image-marker');
+    addInlineRange(ranges, altStart, altEnd, 'cm-md-image-alt');
+    addInlineRange(ranges, altEnd, destinationStart, 'cm-md-inline-marker cm-md-image-marker');
+    addInlineRange(ranges, destinationStart, destinationEnd, 'cm-md-image-destination');
+    addInlineRange(ranges, destinationEnd, end, 'cm-md-inline-marker cm-md-image-marker');
+    imagePreviews.push({ position: end, alt, src: destination });
   }
 }
 
@@ -121,6 +186,24 @@ function collectLinkDecorations(text: string, ranges: InlineDecorationRange[], c
     addInlineRange(ranges, destinationStart, destinationEnd, 'cm-md-link-destination');
     addInlineRange(ranges, destinationEnd, end, 'cm-md-inline-marker cm-md-link-marker');
   }
+}
+
+function collectTaskDecorations(text: string, ranges: InlineDecorationRange[], claimed: ClaimedRange[]) {
+  const match = /^(\s*(?:[-+*]|\d+[.)])\s+)(\[[ xX]\])/.exec(text);
+  if (!match) return;
+
+  const markerStart = match[1].length;
+  const markerEnd = markerStart + match[2].length;
+  if (!rangeIsFree(markerStart, markerEnd, claimed)) return;
+
+  claimInlineSyntaxSpan(claimed, markerStart, markerEnd);
+  const checked = /x/i.test(match[2]);
+  addInlineRange(
+    ranges,
+    markerStart,
+    markerEnd,
+    `cm-md-inline-marker cm-md-task-marker ${checked ? 'cm-md-task-checked' : 'cm-md-task-unchecked'}`,
+  );
 }
 
 function delimiterCanOpenOrClose(text: string, position: number, delimiter: string) {
@@ -169,15 +252,22 @@ function collectDelimitedDecorations(
 function inlineMarkdownDecorations(text: string) {
   const ranges: InlineDecorationRange[] = [];
   const claimed: ClaimedRange[] = [];
+  const imagePreviews: ImagePreviewRange[] = [];
 
+  collectTaskDecorations(text, ranges, claimed);
   collectCodeSpanDecorations(text, ranges, claimed);
+  collectImageDecorations(text, ranges, claimed, imagePreviews);
   collectLinkDecorations(text, ranges, claimed);
+  collectDelimitedDecorations(text, '~~', 'cm-md-strikethrough', 'cm-md-strikethrough-marker', ranges, claimed);
   collectDelimitedDecorations(text, '**', 'cm-md-strong', 'cm-md-strong-marker', ranges, claimed);
   collectDelimitedDecorations(text, '__', 'cm-md-strong', 'cm-md-strong-marker', ranges, claimed);
   collectDelimitedDecorations(text, '*', 'cm-md-emphasis', 'cm-md-emphasis-marker', ranges, claimed);
   collectDelimitedDecorations(text, '_', 'cm-md-emphasis', 'cm-md-emphasis-marker', ranges, claimed);
 
-  return ranges.sort((left, right) => left.from - right.from || left.to - right.to);
+  return {
+    imagePreviews,
+    ranges: ranges.sort((left, right) => left.from - right.from || left.to - right.to),
+  };
 }
 
 function buildLivePreviewDecorations(view: EditorView) {
@@ -206,12 +296,13 @@ function buildLivePreviewDecorations(view: EditorView) {
         );
       }
 
-      for (const inlineRange of inlineMarkdownDecorations(line.text)) {
+      const inlineDecorations = inlineMarkdownDecorations(line.text);
+      for (const inlineRange of inlineDecorations.ranges) {
         let className = inlineRange.className;
         if (className.includes('cm-md-inline-marker')) {
           className = `${className} ${isActiveLine ? 'cm-md-active-marker' : 'cm-md-inactive-marker'}`;
         }
-        if (className.includes('cm-md-link-destination')) {
+        if (className.includes('cm-md-link-destination') || className.includes('cm-md-image-destination')) {
           className = `${className} ${isActiveLine ? 'cm-md-active-destination' : 'cm-md-inactive-destination'}`;
         }
         builder.add(
@@ -219,6 +310,19 @@ function buildLivePreviewDecorations(view: EditorView) {
           line.from + inlineRange.to,
           Decoration.mark({ class: className }),
         );
+      }
+
+      if (!isActiveLine) {
+        for (const imagePreview of inlineDecorations.imagePreviews) {
+          builder.add(
+            line.from + imagePreview.position,
+            line.from + imagePreview.position,
+            Decoration.widget({
+              side: 1,
+              widget: new ImagePreviewWidget(imagePreview.src, imagePreview.alt),
+            }),
+          );
+        }
       }
 
       if (line.to >= to) break;
