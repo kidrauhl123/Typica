@@ -18,6 +18,13 @@ describe('desktop bundle/runtime configuration', () => {
     expect(mainWindow.create).not.toBe(false);
   });
 
+  it('lets the frontend receive real HTML5 file drops in the WebView', () => {
+    const tauriConfig = JSON.parse(readFileSync(new URL('./src-tauri/tauri.conf.json', import.meta.url), 'utf8'));
+    const [mainWindow] = tauriConfig.app.windows;
+
+    expect(mainWindow.dragDropEnabled).toBe(false);
+  });
+
   it('uses a loopback dev URL that macOS WKWebView can resolve consistently', () => {
     const tauriConfig = JSON.parse(readFileSync(new URL('./src-tauri/tauri.conf.json', import.meta.url), 'utf8'));
 

@@ -96,20 +96,21 @@ function ReaderApp() {
   }, [loadDocument, showError]);
 
   function handleBrowserDragOver(event: React.DragEvent<HTMLElement>) {
-    if (isTauriRuntime() || !eventHasFiles(event)) return;
+    if (!eventHasFiles(event)) return;
     event.preventDefault();
+    event.dataTransfer.dropEffect = 'copy';
     setDropActive(true);
   }
 
   function handleBrowserDragLeave(event: React.DragEvent<HTMLElement>) {
-    if (isTauriRuntime()) return;
     if (event.currentTarget.contains(event.relatedTarget as Node | null)) return;
     setDropActive(false);
   }
 
   async function handleBrowserDrop(event: React.DragEvent<HTMLElement>) {
-    if (isTauriRuntime()) return;
+    if (!eventHasFiles(event)) return;
     event.preventDefault();
+    event.stopPropagation();
     setDropActive(false);
 
     const file = firstMarkdownFile(event.dataTransfer.files);

@@ -1,7 +1,7 @@
 .markdown-body {
-  width: min(100%, 820px);
-  margin: 0 auto;
-  padding: 92px 52px 112px;
+  width: 100%;
+  margin: 0;
+  padding: 0;
   color: var(--text-primary);
   font-family: ui-serif, 'Songti SC', 'Noto Serif CJK SC', 'Iowan Old Style', Georgia, serif;
   font-size: 17px;
@@ -223,8 +223,6 @@
 
 @media (max-width: 720px) {
   .markdown-body {
-    width: 100%;
-    padding: 92px 24px 78px;
     font-size: 16px;
     line-height: 1.72;
   }

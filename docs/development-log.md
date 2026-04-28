@@ -297,3 +297,77 @@ gfm-autolink
 ### 后续
 
 代码高亮会作为单独任务恢复，必须选择兼容 macOS WKWebView 的方案，不能再让高亮库影响 App 启动。下一步仍建议继续做 Finder 双击 `.md` 打开 / Open With 支持。
+
+## 2026-04-28 15:11 CST — 修复真实拖拽打开和目录/正文布局冲突
+
+### 用户反馈
+
+用户重新测试后确认 App 已经可以正常预览，但仍有两个不可接受的问题：
+
+- Markdown 文件仍不能直接拖入窗口打开，只能点击选择文件。
+- 右侧目录和正文视觉上混在一起，破坏阅读布局。
+
+### 根因
+
+- Tauri 2 WebView 默认会拦截系统文件拖拽事件；之前 Rust 侧监听 WebView drag/drop 的方案没有稳定转化为用户可用的前端打开行为。真实用户拖入 `.md` 时，HTML5 drop fallback 也因为 Tauri runtime 判断被跳过，导致没有反应。
+- 阅读布局使用 fixed 目录叠在窗口右侧，正文仍按居中宽度独立排版。在较窄窗口或正文/目录宽度接近时，目录会侵入正文阅读区域，看起来像两者混在一起。
+
+### 已修复
+
+- 在 Tauri main window 配置中显式设置：
+
+```json
+"dragDropEnabled": false
+```
+
+让 WebView 不再拦截系统文件拖拽，文件拖入窗口后由前端 HTML5 drop handler 接收并读取。
+
+- 移除前端拖拽 handler 中 “Tauri 环境直接跳过 HTML5 拖拽” 的限制，让 release App 和浏览器/dev 都走同一套可靠的 drop fallback。
+- 拖拽进入时设置 `dropEffect = 'copy'`，并继续显示“松开以打开 Markdown”覆盖层。
+- 把阅读区改成明确的 CSS Grid 双栏：正文列 + 目录列。
+- 目录从 `position: fixed` 改为 grid 内的 `position: sticky`，不再漂浮压到正文上。
+- 正文 `.markdown-body` 去掉自身大块居中 padding，由外层 reader grid 统一控制宽度、间距和左右分栏。
+- 小屏幕下隐藏目录，避免窄窗口里目录强行挤占正文。
+
+### 新增回归测试
+
+- `configSafety.test.ts`：检查 Tauri main window 明确禁用 native drag/drop 拦截，确保 HTML5 drop fallback 能接收文件。
+- `src/features/file/dropHandling.test.ts`：检查 App 中不再因为 Tauri runtime 而跳过 browser/HTML5 drop handler。
+- `src/features/layout/readerLayout.test.ts`：检查目录使用 grid/sticky 布局，不再使用 fixed 浮层覆盖正文。
+
+### 验证
+
+已通过：
+
+```text
+npm run check
+npm run test
+npm run build
+cargo +stable test --manifest-path src-tauri/Cargo.toml
+cargo +stable check --manifest-path src-tauri/Cargo.toml
+cargo +stable clippy --manifest-path src-tauri/Cargo.toml -- -D warnings
+npm run tauri:build
+```
+
+Browser/dev 自动化验证：
+
+- 模拟拖入 `drag-works.md` 后，文件名切换为 `drag-works.md`，正文标题切换为 `Drag Works`。
+- 模拟 dragover 后能显示“松开以打开 Markdown”覆盖层。
+- DOM 几何检查显示目录和正文没有重叠。
+
+真实 macOS App 截图验证：
+
+```text
+/tmp/markdownpreview-layout-drag-fix.png
+```
+
+视觉检查确认：
+
+- App 正常显示。
+- 右侧目录作为独立卡片位于正文右侧。
+- 正文与目录之间有明确留白，没有重叠。
+- “选择 Markdown 文件”和拖拽提示入口可见。
+
+### 备注
+
+自动化环境无法像用户手动 Finder 那样完整模拟系统级文件拖入 release App；本次修复的关键是关闭 Tauri WebView 对文件拖拽的 native 拦截，并让 App 内 HTML5 drop handler 在 Tauri release 环境也执行。下一轮用户手动验证如果仍异常，应在界面内加入拖拽诊断状态，直接显示 dragover/drop 是否到达、文件名和错误原因。
