@@ -1,0 +1,14 @@
+[package]
+name = "markdown-preview"
+version = "0.1.0"
+description = "A Typora-like lightweight Markdown reader"
+authors = ["zuiyou"]
+edition = "2021"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
