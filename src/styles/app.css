@@ -38,13 +38,13 @@ button {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  height: 52px;
-  padding: 0 18px;
-  border-bottom: 1px solid color-mix(in srgb, var(--border-subtle), transparent 36%);
-  background: var(--chrome-bg);
-  backdrop-filter: blur(18px) saturate(1.2);
-  opacity: 0.76;
-  transition: opacity 160ms ease, border-color 160ms ease;
+  height: 46px;
+  padding: 0 16px;
+  border-bottom: 1px solid color-mix(in srgb, var(--border-subtle), transparent 54%);
+  background: color-mix(in srgb, var(--chrome-bg), transparent 10%);
+  backdrop-filter: blur(20px) saturate(1.18);
+  opacity: 0.66;
+  transition: opacity 160ms ease, border-color 160ms ease, background 160ms ease;
 }
 
 .top-bar:hover,
@@ -56,22 +56,21 @@ button {
   display: flex;
   align-items: center;
   min-width: 0;
-  gap: 10px;
+  gap: 8px;
 }
 
 .brand-mark {
   display: grid;
-  width: 30px;
-  height: 30px;
+  width: 24px;
+  height: 24px;
   place-items: center;
-  border: 1px solid var(--border-subtle);
-  border-radius: 10px;
-  background: color-mix(in srgb, var(--page-bg), transparent 8%);
+  border: 1px solid color-mix(in srgb, var(--border-subtle), transparent 26%);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--page-bg), transparent 36%);
   color: var(--accent);
   font-family: ui-serif, Georgia, serif;
-  font-size: 16px;
-  font-weight: 700;
-  box-shadow: var(--shadow-soft);
+  font-size: 13px;
+  font-weight: 720;
 }
 
 .brand-block strong,
@@ -84,30 +83,89 @@ button {
 }
 
 .brand-block strong {
-  color: var(--text-primary);
-  font-size: 13px;
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 640;
   letter-spacing: -0.01em;
 }
 
 .brand-block span:not(.brand-mark) {
-  margin-top: 1px;
+  margin-top: 0;
   color: var(--text-muted);
-  font-size: 11px;
+  font-size: 10.5px;
 }
 
 .top-actions {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
 }
 
+.icon-button,
+.open-file-button,
 .ghost-button,
 .primary-button {
   min-height: 32px;
   border-radius: 999px;
-  padding: 0 13px;
   cursor: pointer;
-  transition: transform 120ms ease, background 120ms ease, border-color 120ms ease;
+  transition: transform 120ms ease, background 120ms ease, border-color 120ms ease, color 120ms ease, opacity 120ms ease;
+}
+
+.icon-button {
+  display: grid;
+  width: 32px;
+  height: 32px;
+  place-items: center;
+  border: 1px solid transparent;
+  padding: 0;
+  background: transparent;
+  color: var(--text-muted);
+}
+
+.icon-button:hover,
+.icon-button:focus-visible,
+.icon-button.is-active {
+  border-color: color-mix(in srgb, var(--border-subtle), transparent 34%);
+  background: color-mix(in srgb, var(--page-bg), transparent 34%);
+  color: var(--text-secondary);
+}
+
+.icon-button.is-active {
+  color: var(--accent-strong);
+}
+
+.open-file-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  border: 1px solid color-mix(in srgb, var(--border-subtle), transparent 22%);
+  padding: 0 11px;
+  background: color-mix(in srgb, var(--page-bg), transparent 30%);
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 620;
+}
+
+.open-file-button:hover,
+.open-file-button:focus-visible {
+  border-color: color-mix(in srgb, var(--accent), transparent 48%);
+  background: color-mix(in srgb, var(--accent), transparent 91%);
+  color: var(--accent-strong);
+}
+
+.chrome-icon {
+  width: 17px;
+  height: 17px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.8;
+}
+
+.ghost-button,
+.primary-button {
+  padding: 0 13px;
 }
 
 .ghost-button {
@@ -124,7 +182,9 @@ button {
 }
 
 .ghost-button:hover,
-.primary-button:hover {
+.primary-button:hover,
+.icon-button:hover,
+.open-file-button:hover {
   transform: translateY(-1px);
 }
 
@@ -135,7 +195,7 @@ button {
   align-items: start;
   justify-content: center;
   min-height: 100vh;
-  padding: 88px 28px 112px;
+  padding: 74px 28px 112px;
 }
 
 .welcome-panel {
@@ -208,17 +268,15 @@ button {
 .toc-panel {
   position: sticky;
   z-index: 10;
-  top: 76px;
+  top: 66px;
   grid-column: 2;
   grid-row: 1 / span 2;
-  width: 224px;
-  max-height: calc(100vh - 104px);
-  padding: 14px;
+  width: 216px;
+  max-height: calc(100vh - 94px);
+  padding: 10px 0 10px 13px;
   overflow: auto;
-  border: 1px solid color-mix(in srgb, var(--border-subtle), transparent 25%);
-  border-radius: 18px;
-  background: color-mix(in srgb, var(--page-bg), transparent 8%);
-  box-shadow: var(--shadow-soft);
+  border-left: 1px solid color-mix(in srgb, var(--border-subtle), transparent 35%);
+  background: transparent;
   opacity: 0;
   pointer-events: none;
   transform: translateX(8px);
@@ -226,32 +284,33 @@ button {
 }
 
 .toc-panel.is-visible {
-  opacity: 0.72;
+  opacity: 0.56;
   pointer-events: auto;
   transform: none;
 }
 
 .toc-panel.is-visible:hover,
 .toc-panel.is-visible:focus-within {
-  opacity: 1;
+  opacity: 0.92;
 }
 
 .toc-title {
-  margin-bottom: 10px;
+  margin-bottom: 8px;
   color: var(--text-muted);
-  font-size: 11px;
+  font-size: 10px;
   font-weight: 700;
-  letter-spacing: 0.14em;
+  letter-spacing: 0.16em;
   text-transform: uppercase;
 }
 
 .toc-link {
   display: block;
   overflow: hidden;
-  padding-block: 5px;
-  border-radius: 8px;
+  margin-left: calc((var(--toc-level, 2) - 2) * 8px);
+  padding: 3px 0 3px 9px;
+  border-left: 2px solid transparent;
   color: var(--text-muted);
-  font-size: 12px;
+  font-size: 11.5px;
   line-height: 1.35;
   text-decoration: none;
   text-overflow: ellipsis;
@@ -264,7 +323,8 @@ button {
 }
 
 .toc-link.is-active {
-  background: color-mix(in srgb, var(--accent), transparent 88%);
+  border-left-color: color-mix(in srgb, var(--accent), transparent 34%);
+  background: transparent;
 }
 
 .toc-empty {
@@ -342,9 +402,9 @@ button {
 @media (max-width: 720px) {
   .top-bar {
     height: auto;
-    min-height: 58px;
-    align-items: flex-start;
-    padding: 10px 12px;
+    min-height: 52px;
+    align-items: center;
+    padding: 8px 12px;
     gap: 10px;
   }
 
@@ -357,11 +417,16 @@ button {
     justify-content: flex-end;
   }
 
+  .icon-button,
+  .open-file-button,
   .ghost-button,
   .primary-button {
     min-height: 30px;
-    padding: 0 10px;
     font-size: 12px;
+  }
+
+  .open-file-button {
+    padding: 0 10px;
   }
 
   .welcome-panel {
@@ -378,7 +443,7 @@ button {
   }
 
   .toc-panel {
-    top: 76px;
+    top: 66px;
   }
 }
 

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode, type SVGProps } from 'react';
 import type { MarkdownDocument } from './shared/types';
 import { isTauriRuntime, openMarkdownFile, readBrowserMarkdownFile } from './features/file/openMarkdownFile';
 import { isMarkdownFileName } from './features/file/markdownFileRules';
@@ -25,6 +25,46 @@ function firstMarkdownFile(files: FileList) {
   return Array.from(files).find((file) => isMarkdownFileName(file.name)) ?? null;
 }
 
+type IconName = 'toc' | 'moon' | 'sun' | 'folder';
+
+function ChromeIcon({ name, ...props }: { name: IconName } & SVGProps<SVGSVGElement>) {
+  const paths: Record<IconName, ReactNode> = {
+    toc: (
+      <>
+        <path d="M5 6.5h14" />
+        <path d="M5 12h14" />
+        <path d="M5 17.5h9" />
+      </>
+    ),
+    moon: <path d="M18.4 14.2A7.3 7.3 0 0 1 9.8 5.6a6.9 6.9 0 1 0 8.6 8.6Z" />,
+    sun: (
+      <>
+        <circle cx="12" cy="12" r="3.6" />
+        <path d="M12 2.8v2" />
+        <path d="M12 19.2v2" />
+        <path d="m4.9 4.9 1.4 1.4" />
+        <path d="m17.7 17.7 1.4 1.4" />
+        <path d="M2.8 12h2" />
+        <path d="M19.2 12h2" />
+        <path d="m4.9 19.1 1.4-1.4" />
+        <path d="m17.7 6.3 1.4-1.4" />
+      </>
+    ),
+    folder: (
+      <>
+        <path d="M3.8 7.5a2 2 0 0 1 2-2h4.1l1.8 2h6.5a2 2 0 0 1 2 2v7.2a2 2 0 0 1-2 2H5.8a2 2 0 0 1-2-2Z" />
+        <path d="M4 10h16" />
+      </>
+    ),
+  };
+
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" {...props}>
+      {paths[name]}
+    </svg>
+  );
+}
+
 function ReaderApp() {
   const [document, setDocument] = useState<MarkdownDocument>(sampleDocument);
   const [tocVisible, setTocVisible] = useState(true);
@@ -34,6 +74,9 @@ function ReaderApp() {
 
   const tocItems = useMemo(() => extractToc(document.content), [document.content]);
   const activeId = useActiveHeading(tocItems);
+  const tocLabel = tocVisible ? '隐藏目录' : '显示目录';
+  const themeLabel = theme === 'dark' ? '切换到浅色主题' : '切换到深色主题';
+  const themeIcon = theme === 'dark' ? 'sun' : 'moon';
 
   const showError = useCallback((event: unknown) => {
     setError(event instanceof Error ? event.message : String(event));
@@ -143,14 +186,28 @@ function ReaderApp() {
         </div>
 
         <div className="top-actions">
-          <button type="button" className="ghost-button" onClick={() => setTocVisible((value) => !value)}>
-            {tocVisible ? '隐藏目录' : '显示目录'}
+          <button
+            type="button"
+            className={`icon-button${tocVisible ? ' is-active' : ''}`}
+            aria-label={tocLabel}
+            aria-pressed={tocVisible}
+            title={tocLabel}
+            onClick={() => setTocVisible((value) => !value)}
+          >
+            <ChromeIcon name="toc" className="chrome-icon" />
           </button>
-          <button type="button" className="ghost-button" onClick={toggleTheme}>
-            {theme === 'dark' ? '浅色' : '深色'}
+          <button
+            type="button"
+            className="icon-button"
+            aria-label={themeLabel}
+            title={themeLabel}
+            onClick={toggleTheme}
+          >
+            <ChromeIcon name={themeIcon} className="chrome-icon" />
           </button>
-          <button type="button" className="primary-button" onClick={handleOpenFile}>
-            选择文件
+          <button type="button" className="open-file-button" onClick={handleOpenFile}>
+            <ChromeIcon name="folder" className="chrome-icon" />
+            <span>选择文件</span>
           </button>
         </div>
       </header>
