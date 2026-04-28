@@ -56,6 +56,14 @@ export async function takePendingOpenedMarkdownFile(): Promise<MarkdownDocument 
   return invoke<MarkdownDocument | null>('take_pending_opened_markdown_file');
 }
 
+export async function openRecentMarkdownFile(path: string): Promise<MarkdownDocument> {
+  if (!isTauriRuntime()) {
+    throw new Error('最近文件只能在桌面 App 中重新打开');
+  }
+
+  return invoke<MarkdownDocument>('open_recent_markdown_file', { path });
+}
+
 export async function openDroppedMarkdownPath(path: string): Promise<MarkdownDocument> {
   if (!isMarkdownFileName(path)) {
     throw new Error('请拖入 .md、.markdown、.mdown 或 .mkd Markdown 文件');

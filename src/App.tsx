@@ -3,9 +3,16 @@ import type { MarkdownDocument } from './shared/types';
 import {
   isTauriRuntime,
   openMarkdownFile,
+  openRecentMarkdownFile,
   readBrowserMarkdownFile,
   takePendingOpenedMarkdownFile,
 } from './features/file/openMarkdownFile';
+import {
+  addRecentMarkdownFile,
+  readRecentMarkdownFiles,
+  removeRecentMarkdownFile,
+  type RecentMarkdownFile,
+} from './features/file/recentMarkdownFiles';
 import { isMarkdownFileName } from './features/file/markdownFileRules';
 import { MarkdownRenderer } from './features/markdown/MarkdownRenderer';
 import { sampleMarkdown } from './features/markdown/sampleMarkdown';
@@ -72,6 +79,7 @@ function ChromeIcon({ name, ...props }: { name: IconName } & SVGProps<SVGSVGElem
 
 function ReaderApp() {
   const [document, setDocument] = useState<MarkdownDocument>(sampleDocument);
+  const [recentFiles, setRecentFiles] = useState<RecentMarkdownFile[]>(() => readRecentMarkdownFiles());
   const [tocVisible, setTocVisible] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [dropActive, setDropActive] = useState(false);
@@ -89,6 +97,7 @@ function ReaderApp() {
 
   const loadDocument = useCallback((nextDocument: MarkdownDocument) => {
     setDocument(nextDocument);
+    setRecentFiles(addRecentMarkdownFile(nextDocument));
     setError(null);
     setDropActive(false);
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -102,6 +111,21 @@ function ReaderApp() {
     } catch (event) {
       showError(event);
     }
+  }
+
+  async function handleOpenRecentFile(recentFile: RecentMarkdownFile) {
+    setError(null);
+    try {
+      loadDocument(await openRecentMarkdownFile(recentFile.path));
+    } catch (event) {
+      setRecentFiles(removeRecentMarkdownFile(recentFile.path));
+      const message = event instanceof Error ? event.message : String(event);
+      setError(`无法重新打开 ${recentFile.fileName}：${message}。已从最近列表移除。`);
+    }
+  }
+
+  function handleRemoveRecentFile(recentFile: RecentMarkdownFile) {
+    setRecentFiles(removeRecentMarkdownFile(recentFile.path));
   }
 
   useEffect(() => {
@@ -244,6 +268,34 @@ function ReaderApp() {
               </button>
               <span>支持 .md / .markdown / .mdown / .mkd，当前限制 10MB</span>
             </div>
+          </section>
+        ) : null}
+
+        {document.isSample && recentFiles.length > 0 ? (
+          <section className="recent-files-panel" aria-labelledby="recent-files-title">
+            <div className="recent-files-heading">
+              <span className="eyebrow">继续阅读</span>
+              <h2 id="recent-files-title">最近打开</h2>
+            </div>
+            <ul className="recent-files-list">
+              {recentFiles.map((recentFile) => (
+                <li key={recentFile.path} className="recent-file-item">
+                  <button type="button" className="recent-file-button" onClick={() => handleOpenRecentFile(recentFile)}>
+                    <strong>{recentFile.fileName}</strong>
+                    <span>{recentFile.baseDir || recentFile.path}</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="recent-file-remove"
+                    aria-label={`从最近打开中移除 ${recentFile.fileName}`}
+                    title="移除"
+                    onClick={() => handleRemoveRecentFile(recentFile)}
+                  >
+                    ×
+                  </button>
+                </li>
+              ))}
+            </ul>
           </section>
         ) : null}
 

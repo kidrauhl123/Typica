@@ -623,3 +623,100 @@ open -n -a /Users/zuiyou/github/MarkdownPreview/src-tauri/target/release/bundle/
 - 欢迎页显示最近打开的 Markdown；
 - 点击最近文件直接打开；
 - 仍由 Rust 侧校验和读取，避免前端任意读路径。
+
+## 2026-04-28 16:51 CST — 欢迎页支持最近文件列表
+
+### 目标
+
+让 MarkdownPreview 从“能打开文件”进一步变成更顺手的日常阅读器：用户重新打开 App 后，可以直接从欢迎页继续打开最近看过的 Markdown。
+
+### 已完成
+
+- 新增最近文件持久化模块 `src/features/file/recentMarkdownFiles.ts`：
+  - 使用 localStorage 保存最近打开的 Markdown；
+  - 只记录有真实本地路径的文档，不记录示例文档或浏览器/HTML5 pathless 文档；
+  - 按最近打开时间倒序；
+  - 相同路径自动去重；
+  - 最多保留 8 条；
+  - 支持移除单条最近记录。
+- 欢迎页新增“最近打开”区域：
+  - 显示文件名和上级目录；
+  - 点击条目可重新打开；
+  - 右侧 `×` 可从最近列表移除；
+  - 视觉保持低干扰，不覆盖正文或右侧目录。
+- 新增 Rust command `open_recent_markdown_file(path)`：
+  - 前端只传最近列表里的 path；
+  - Rust 侧继续复用 `read_selected_markdown_file`；
+  - 重新校验扩展名、普通文件、10MB 限制和 canonicalize，避免前端直接任意读文件。
+- 点击失效最近文件时：
+  - 显示友好错误；
+  - 自动从最近列表移除该条记录。
+
+### 新增/调整测试
+
+- `src/features/file/recentMarkdownFiles.test.ts`：验证新增、去重、忽略不可重开文档、最多 8 条、移除/清空。
+- `src/App.test.tsx`：验证欢迎页展示最近文件，并验证点击最近文件会走 native safe-read command。
+- `recentFileOpen.test.ts`：静态保护 Rust 侧 `open_recent_markdown_file` command 和安全读取链路。
+
+### 验证
+
+已通过：
+
+```text
+npm run check
+npm run test
+npm run build
+cargo +stable test --manifest-path src-tauri/Cargo.toml
+cargo +stable check --manifest-path src-tauri/Cargo.toml
+cargo +stable clippy --manifest-path src-tauri/Cargo.toml -- -D warnings
+npm run tauri:build
+```
+
+测试结果：
+
+```text
+13 个前端测试文件通过
+34 个前端测试通过
+7 个 Rust 测试通过
+```
+
+兼容性扫描：
+
+```text
+bad_tokens= []
+```
+
+确认打包 JS 中仍未出现旧 WKWebView 风险 token：
+
+```text
+(?<
+(?<=
+(?<!
+shiki
+@shikijs
+gfm-autolink
+```
+
+### 真实 App 验证
+
+- 使用 Open With 打开测试文件：
+
+```bash
+open -n -a /Users/zuiyou/github/MarkdownPreview/src-tauri/target/release/bundle/macos/MarkdownPreview.app /tmp/markdownpreview-recent-files-test.md
+```
+
+- 关闭后重新打开 MarkdownPreview，真实 macOS App 截图确认：
+  - 欢迎页正常显示；
+  - “最近打开”区域显示 `markdownpreview-recent-files-test.md`；
+  - 路径显示 `/private/tmp`；
+  - 最近文件列表、正文和右侧目录没有重叠。
+
+截图路径：
+
+```text
+/tmp/markdownpreview-recent-list-native.png
+```
+
+### 下一步建议
+
+继续做 **文件变化自动刷新**：当当前打开的 Markdown 被外部编辑器修改时，MarkdownPreview 自动刷新内容，或至少给出“文件已更新，点击刷新”的轻提示。

@@ -48,6 +48,11 @@ async fn open_dropped_markdown_file(path: String) -> Result<MarkdownDocument, St
 }
 
 #[tauri::command]
+async fn open_recent_markdown_file(path: String) -> Result<MarkdownDocument, String> {
+    read_selected_markdown_file(PathBuf::from(path))
+}
+
+#[tauri::command]
 fn take_pending_opened_markdown_file(
     pending: tauri::State<'_, PendingOpenedDocument>,
 ) -> Result<Option<MarkdownDocument>, String> {
@@ -213,6 +218,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             open_markdown_file,
             open_dropped_markdown_file,
+            open_recent_markdown_file,
             take_pending_opened_markdown_file
         ])
         .build(tauri::generate_context!())
@@ -339,8 +345,8 @@ mod tests {
     fn opened_url_reader_ignores_non_file_urls() {
         let urls = vec![Url::parse("https://example.com/readme.md").expect("URL should parse")];
 
-        let document = read_first_opened_markdown_url(&urls)
-            .expect("non-file URL should not be an error");
+        let document =
+            read_first_opened_markdown_url(&urls).expect("non-file URL should not be an error");
 
         assert!(document.is_none());
     }

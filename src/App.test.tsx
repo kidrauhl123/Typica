@@ -1,6 +1,18 @@
-import { render, screen, cleanup } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+const invokeMock = vi.hoisted(() => vi.fn());
+
+vi.mock('@tauri-apps/api/core', () => ({
+  invoke: invokeMock,
+}));
+
+vi.mock('@tauri-apps/api/event', () => ({
+  listen: vi.fn(async () => vi.fn()),
+}));
+
 import { App } from './App';
+import { addRecentMarkdownFile } from './features/file/recentMarkdownFiles';
 
 class MockIntersectionObserver {
   observe = vi.fn();
@@ -10,6 +22,10 @@ class MockIntersectionObserver {
 
 beforeEach(() => {
   vi.stubGlobal('IntersectionObserver', MockIntersectionObserver);
+  vi.stubGlobal('scrollTo', vi.fn());
+  Reflect.deleteProperty(window, '__TAURI_INTERNALS__');
+  invokeMock.mockReset();
+  localStorage.clear();
 });
 
 afterEach(() => {
@@ -30,5 +46,51 @@ describe('App welcome affordance', () => {
     expect(screen.getByRole('button', { name: '隐藏目录' })).toBeVisible();
     expect(screen.getByRole('button', { name: '切换到深色主题' })).toBeVisible();
     expect(screen.getByRole('button', { name: '选择文件' })).toBeVisible();
+  });
+
+  it('shows recent files on the welcome screen', () => {
+    addRecentMarkdownFile({
+      path: '/Users/zuiyou/notes/product-plan.md',
+      fileName: 'product-plan.md',
+      baseDir: '/Users/zuiyou/notes',
+      content: '# Product Plan',
+      isSample: false,
+    });
+
+    render(<App />);
+
+    expect(screen.getByRole('heading', { name: '最近打开' })).toBeVisible();
+    expect(screen.getByText('product-plan.md')).toBeVisible();
+    expect(screen.getByText('/Users/zuiyou/notes')).toBeVisible();
+  });
+
+  it('reopens a recent file through the native safe-read command', async () => {
+    (window as Window & { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__ = {};
+    addRecentMarkdownFile({
+      path: '/Users/zuiyou/notes/product-plan.md',
+      fileName: 'product-plan.md',
+      baseDir: '/Users/zuiyou/notes',
+      content: '# Product Plan',
+      isSample: false,
+    });
+    invokeMock.mockImplementation((command: string) => {
+      if (command === 'open_recent_markdown_file') {
+        return Promise.resolve({
+          path: '/Users/zuiyou/notes/product-plan.md',
+          fileName: 'product-plan.md',
+          baseDir: '/Users/zuiyou/notes',
+          content: '# Product Plan\n\nReopened from recent files.',
+          isSample: false,
+        });
+      }
+      return Promise.resolve(null);
+    });
+
+    render(<App />);
+    fireEvent.click(screen.getByText('product-plan.md').closest('button')!);
+
+    await waitFor(() => expect(invokeMock).toHaveBeenCalledWith('open_recent_markdown_file', { path: '/Users/zuiyou/notes/product-plan.md' }));
+    expect(await screen.findByRole('heading', { name: 'Product Plan' })).toBeVisible();
+    expect(screen.getByText('Reopened from recent files.')).toBeVisible();
   });
 });

@@ -261,6 +261,112 @@ button {
   text-align: right;
 }
 
+.recent-files-panel {
+  display: grid;
+  grid-column: 1;
+  width: 100%;
+  margin: -18px 0 44px;
+  gap: 14px;
+  border: 1px solid color-mix(in srgb, var(--border-subtle), transparent 34%);
+  border-radius: 24px;
+  padding: 18px;
+  background: color-mix(in srgb, var(--page-bg), transparent 20%);
+}
+
+.recent-files-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.recent-files-heading .eyebrow {
+  color: var(--accent-strong);
+  font-size: 10px;
+  font-weight: 720;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.recent-files-heading h2 {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 16px;
+  letter-spacing: -0.02em;
+}
+
+.recent-files-list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  gap: 8px;
+}
+
+.recent-file-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 32px;
+  align-items: center;
+  gap: 6px;
+}
+
+.recent-file-button,
+.recent-file-remove {
+  min-height: 38px;
+  border: 1px solid transparent;
+  border-radius: 14px;
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: background 120ms ease, border-color 120ms ease, color 120ms ease, transform 120ms ease;
+}
+
+.recent-file-button {
+  display: grid;
+  min-width: 0;
+  padding: 8px 10px;
+  text-align: left;
+  gap: 2px;
+}
+
+.recent-file-button strong,
+.recent-file-button span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.recent-file-button strong {
+  color: var(--text-secondary);
+  font-size: 13px;
+  font-weight: 660;
+}
+
+.recent-file-button span {
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+.recent-file-remove {
+  display: grid;
+  width: 32px;
+  height: 32px;
+  place-items: center;
+  color: var(--text-muted);
+  font-size: 18px;
+  line-height: 1;
+}
+
+.recent-file-button:hover,
+.recent-file-button:focus-visible,
+.recent-file-remove:hover,
+.recent-file-remove:focus-visible {
+  border-color: color-mix(in srgb, var(--border-subtle), transparent 28%);
+  background: color-mix(in srgb, var(--accent), transparent 93%);
+  color: var(--accent-strong);
+  transform: translateY(-1px);
+}
+
 .app-shell.is-drop-active .reader-layout {
   filter: saturate(0.9) blur(1px);
 }
