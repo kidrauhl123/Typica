@@ -12,10 +12,13 @@ import type { ThemeName } from '../../shared/types';
 import { resolveMarkdownImageSrc } from './resolveAssetUrl';
 import { CodeBlock } from './CodeBlock';
 
-type MarkdownRendererProps = {
+type MarkdownContentProps = {
   content: string;
   baseDir: string | null;
   theme: ThemeName;
+};
+
+type MarkdownRendererProps = MarkdownContentProps & {
   articleRef?: Ref<HTMLElement>;
 };
 
@@ -36,55 +39,61 @@ function remarkWebKitSafeGfm(this: any) {
   );
 }
 
+export function MarkdownContent({ content, baseDir, theme }: MarkdownContentProps) {
+  return (
+    <ReactMarkdown
+      remarkPlugins={[remarkWebKitSafeGfm]}
+      rehypePlugins={[rehypeSlug]}
+      components={{
+        a: ({ href, children, ...props }) => (
+          <a
+            href={href}
+            target={isExternalHref(href) ? '_blank' : undefined}
+            rel={isExternalHref(href) ? 'noreferrer' : undefined}
+            {...props}
+          >
+            {children}
+          </a>
+        ),
+        img: ({ src, alt, ...props }) => (
+          <img
+            src={resolveMarkdownImageSrc(src, baseDir, convertFileSrc)}
+            alt={alt ?? ''}
+            loading="lazy"
+            {...props}
+          />
+        ),
+        code: ({ className, children, ...props }: any) => {
+          const rawCode = String(children).replace(/\n$/, '');
+          const language = /language-([^\s]+)/.exec(className ?? '')?.[1] ?? 'text';
+          const isInlineCode = !className && !rawCode.includes('\n');
+
+          if (isInlineCode) {
+            return (
+              <code className={className} {...props}>
+                {children}
+              </code>
+            );
+          }
+
+          return <CodeBlock code={rawCode} language={language} theme={theme} />;
+        },
+        table: ({ children }) => (
+          <div className="table-wrapper">
+            <table>{children}</table>
+          </div>
+        ),
+      }}
+    >
+      {content}
+    </ReactMarkdown>
+  );
+}
+
 export function MarkdownRenderer({ content, baseDir, theme, articleRef }: MarkdownRendererProps) {
   return (
     <article className="markdown-body" ref={articleRef}>
-      <ReactMarkdown
-        remarkPlugins={[remarkWebKitSafeGfm]}
-        rehypePlugins={[rehypeSlug]}
-        components={{
-          a: ({ href, children, ...props }) => (
-            <a
-              href={href}
-              target={isExternalHref(href) ? '_blank' : undefined}
-              rel={isExternalHref(href) ? 'noreferrer' : undefined}
-              {...props}
-            >
-              {children}
-            </a>
-          ),
-          img: ({ src, alt, ...props }) => (
-            <img
-              src={resolveMarkdownImageSrc(src, baseDir, convertFileSrc)}
-              alt={alt ?? ''}
-              loading="lazy"
-              {...props}
-            />
-          ),
-          code: ({ className, children, ...props }: any) => {
-            const rawCode = String(children).replace(/\n$/, '');
-            const language = /language-([^\s]+)/.exec(className ?? '')?.[1] ?? 'text';
-            const isInlineCode = !className && !rawCode.includes('\n');
-
-            if (isInlineCode) {
-              return (
-                <code className={className} {...props}>
-                  {children}
-                </code>
-              );
-            }
-
-            return <CodeBlock code={rawCode} language={language} theme={theme} />;
-          },
-          table: ({ children }) => (
-            <div className="table-wrapper">
-              <table>{children}</table>
-            </div>
-          ),
-        }}
-      >
-        {content}
-      </ReactMarkdown>
+      <MarkdownContent content={content} baseDir={baseDir} theme={theme} />
     </article>
   );
 }

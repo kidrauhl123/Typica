@@ -18,6 +18,7 @@ import {
 } from './features/file/recentMarkdownFiles';
 import { isMarkdownFileName } from './features/file/markdownFileRules';
 import { MarkdownRenderer } from './features/markdown/MarkdownRenderer';
+import { LivePreviewEditor } from './features/live-preview/LivePreviewEditor';
 import { sampleMarkdown } from './features/markdown/sampleMarkdown';
 import { extractToc } from './features/markdown/extractToc';
 import { ThemeProvider, useTheme } from './features/theme/ThemeProvider';
@@ -117,7 +118,7 @@ function ReaderApp() {
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [dropActive, setDropActive] = useState(false);
   const [topChromeHidden, setTopChromeHidden] = useState(false);
-  const [mode, setMode] = useState<'read' | 'edit'>('read');
+  const [mode, setMode] = useState<'read' | 'edit' | 'source'>('read');
   const [draftContent, setDraftContent] = useState(sampleDocument.content);
   const [isDirty, setIsDirty] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
@@ -130,7 +131,8 @@ function ReaderApp() {
   const tocJumpHideUntilRef = useRef(0);
   const { theme, toggleTheme } = useTheme();
 
-  const tocItems = useMemo(() => extractToc(document.content), [document.content]);
+  const renderedContent = mode === 'read' ? document.content : draftContent;
+  const tocItems = useMemo(() => extractToc(renderedContent), [renderedContent]);
   const activeId = useActiveHeading(tocItems);
   const tocLabel = tocVisible ? '隐藏目录' : '显示目录';
   const themeLabel = theme === 'dark' ? '切换到浅色主题' : '切换到深色主题';
@@ -383,7 +385,7 @@ function ReaderApp() {
   }, [loadDocument, showError]);
 
   useEffect(() => {
-    if (!isTauriRuntime() || mode === 'edit' || isDirty || document.isSample || !document.path) return;
+    if (!isTauriRuntime() || mode !== 'read' || isDirty || document.isSample || !document.path) return;
 
     let disposed = false;
     const currentPath = document.path;
@@ -457,11 +459,11 @@ function ReaderApp() {
         <div className="top-actions">
           <button
             type="button"
-            className={`mode-button${mode === 'edit' ? ' is-active' : ''}`}
-            aria-pressed={mode === 'edit'}
+            className={`mode-button${mode !== 'read' ? ' is-active' : ''}`}
+            aria-pressed={mode !== 'read'}
             onClick={() => {
               setMode((value) => {
-                const nextMode = value === 'edit' ? 'read' : 'edit';
+                const nextMode = value === 'read' ? 'edit' : 'read';
                 if (nextMode === 'edit') {
                   setSearchOpen(false);
                   setSearchQuery('');
@@ -470,11 +472,21 @@ function ReaderApp() {
               });
             }}
           >
-            <ChromeIcon name={mode === 'edit' ? 'reader' : 'edit'} className="chrome-icon" />
-            <span>{mode === 'edit' ? '阅读' : '编辑'}</span>
+            <ChromeIcon name={mode !== 'read' ? 'reader' : 'edit'} className="chrome-icon" />
+            <span>{mode !== 'read' ? '阅读' : '编辑'}</span>
           </button>
+          {mode !== 'read' ? (
+            <button
+              type="button"
+              className={`mode-button${mode === 'source' ? ' is-active' : ''}`}
+              aria-pressed={mode === 'source'}
+              onClick={() => setMode((value) => (value === 'source' ? 'edit' : 'source'))}
+            >
+              <span>{mode === 'source' ? '实时预览' : '源码'}</span>
+            </button>
+          ) : null}
           {isDirty ? <span className="dirty-indicator">未保存</span> : null}
-          {mode === 'edit' ? (
+          {mode !== 'read' ? (
             <button type="button" className="save-button" disabled={!isDirty || isSaving} onClick={() => void handleSave()}>
               {isSaving ? '保存中' : '保存'}
             </button>
@@ -612,7 +624,7 @@ function ReaderApp() {
           </section>
         ) : null}
 
-        {mode === 'edit' ? (
+        {mode === 'source' ? (
           <section className="editor-panel" aria-label="Markdown 编辑器">
             <textarea
               aria-label="Markdown 源码"
@@ -626,7 +638,20 @@ function ReaderApp() {
           </section>
         ) : (
           <>
-            <MarkdownRenderer content={document.content} baseDir={document.baseDir} theme={theme} articleRef={articleRef} />
+            {mode === 'edit' ? (
+              <LivePreviewEditor
+                content={draftContent}
+                baseDir={document.baseDir}
+                theme={theme}
+                articleRef={articleRef}
+                onChange={(nextContent) => {
+                  setDraftContent(nextContent);
+                  setIsDirty(nextContent !== document.content);
+                }}
+              />
+            ) : (
+              <MarkdownRenderer content={document.content} baseDir={document.baseDir} theme={theme} articleRef={articleRef} />
+            )}
             <Toc items={tocItems} activeId={activeId} visible={tocVisible} onNavigate={handleTocNavigate} />
           </>
         )}

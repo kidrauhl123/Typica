@@ -1070,3 +1070,81 @@ Typora-like Reader
 ### 下一步建议
 
 下一轮开发不急着做传统分屏，而是先做 **块级 Live Preview 原型**：点击段落/标题/表格等块时局部进入源码编辑，其余内容保持渲染阅读态。先覆盖标题、段落、列表、引用、代码块、表格这几个核心块型，验证整体体验后再决定是否引入 CodeMirror 或 ProseMirror/Milkdown。
+
+## 2026-04-28 19:56 CST — 块级 Live Preview 编辑原型
+
+### 已完成
+
+- 新增块级 Markdown 解析器 `src/features/live-preview/markdownBlocks.ts`：
+  - 支持 heading、paragraph、list、blockquote、fenced code、table 等核心块型；
+  - 保留每个块的 `raw`、分隔空白、行号和 offset，便于局部替换；
+  - 提供 `replaceMarkdownBlock`，把单个块的编辑结果写回整篇 Markdown。
+- 新增 `LivePreviewEditor`：
+  - 编辑模式默认不再是整篇源码 textarea；
+  - 所有块默认按阅读态渲染；
+  - 点击某个块时，仅该块切换为 Markdown 源码 textarea；
+  - 其余标题、表格、列表、代码块、引用等继续保持渲染状态。
+- 顶部模式调整为：
+  - “编辑”：进入 Obsidian-like Live Preview；
+  - “源码”：进入整篇源码模式；
+  - “阅读”：退出编辑并回到纯阅读预览。
+- 保留并复用现有 `draftContent`、dirty 状态、`Cmd+S` 安全保存、自动刷新暂停策略和搜索入口。
+- 样式新增 `.live-preview-editor`、`.live-preview-block`、`.block-editor` 等，保证局部编辑不破坏整体阅读版式。
+
+### 测试
+
+- 新增 `src/features/live-preview/markdownBlocks.test.ts`：覆盖标题、段落、表格、列表、引用、代码块的块解析，以及局部替换不影响其他块。
+- 调整 `src/App.test.tsx`：覆盖默认编辑模式为 Live Preview、点击段落后只出现单块 textarea、表格仍保持渲染、修改块后 `Cmd+S` 保存整篇 Markdown。
+
+### 验证
+
+已通过：
+
+```text
+npm run check
+npm run test
+npm run build
+cargo +stable fmt --manifest-path src-tauri/Cargo.toml
+cargo +stable test --manifest-path src-tauri/Cargo.toml
+cargo +stable check --manifest-path src-tauri/Cargo.toml
+cargo +stable clippy --manifest-path src-tauri/Cargo.toml -- -D warnings
+npm run tauri:build
+```
+
+兼容性扫描通过：
+
+```text
+bad_tokens= []
+```
+
+### 浏览器/真实 App 验证
+
+Browser/dev 验证：
+
+- 点击“编辑”后进入 Live Preview，页面没有整篇源码 textarea。
+- 点击段落后，只有该段落显示 Markdown 源码；其他标题、列表、代码块、表格继续渲染。
+- 修改段落后顶部显示“未保存”，保存按钮启用。
+- 点击“源码”可切换到整篇 Markdown 源码模式，说明源码模式仍作为显式 fallback 保留。
+
+真实 macOS App 验证：
+
+- 使用 Open With 打开 `/tmp/markdownpreview-live-native-test.md`。
+- 初始阅读态正确显示标题、段落、表格和列表。
+- 进入 Live Preview 后，局部块可变为源码编辑框，其他块继续渲染。
+- 在真实 App 中修改表格块为 `Edited via native Live Preview / Saved`，按 `Cmd+S` 保存。
+- 读取磁盘文件确认内容已写回。
+- 切回阅读模式后，表格以渲染表格显示保存后的 `Edited via native Live Preview` 和 `Saved`。
+
+截图路径：
+
+```text
+/tmp/markdownpreview-live-native-open.png
+/tmp/markdownpreview-live-native-edit-mode.png
+/tmp/markdownpreview-live-native-paragraph-edit.png
+/tmp/markdownpreview-live-native-after-save.png
+/tmp/markdownpreview-live-native-read-after-save.png
+```
+
+### 下一步建议
+
+继续打磨 Live Preview 的编辑体验细节：优先做 blur/Enter/Esc 的块提交与取消、中文输入法/选区稳定性、列表/引用/代码块的高度自适应、dirty 时切换文件/关闭窗口提示；之后再考虑引入 CodeMirror 来增强当前块的源码编辑体验。

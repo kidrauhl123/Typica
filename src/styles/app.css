@@ -583,6 +583,78 @@ button {
   border-color: color-mix(in srgb, var(--accent), transparent 46%);
 }
 
+.live-preview-editor {
+  grid-column: 1;
+}
+
+.live-preview-block {
+  position: relative;
+  border-radius: 14px;
+  transition:
+    background 140ms ease,
+    box-shadow 140ms ease;
+}
+
+.live-preview-block.is-rendered {
+  cursor: text;
+}
+
+.live-preview-block.is-rendered:hover,
+.live-preview-block.is-rendered:focus-visible {
+  background: color-mix(in srgb, var(--accent), transparent 94%);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent), transparent 82%);
+  outline: none;
+}
+
+.live-preview-block.is-rendered > :first-child {
+  margin-top: 0;
+}
+
+.live-preview-block.is-rendered > :last-child {
+  margin-bottom: 0;
+}
+
+.live-preview-block.is-editing {
+  margin: 0.7rem -0.75rem;
+  padding: 0.45rem 0.75rem;
+  background: color-mix(in srgb, var(--accent), transparent 94%);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent), transparent 78%);
+}
+
+.live-preview-block-editor {
+  width: 100%;
+  min-height: 3.8rem;
+  resize: vertical;
+  border: 1px solid color-mix(in srgb, var(--accent), transparent 62%);
+  border-radius: 14px;
+  padding: 0.8rem 0.9rem;
+  background: color-mix(in srgb, var(--page-bg), transparent 3%);
+  color: var(--text-primary);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, #ffffff, transparent 78%);
+  outline: none;
+  font-family: 'SF Mono', 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 0.92rem;
+  line-height: 1.65;
+}
+
+.live-preview-block-editor:focus {
+  border-color: color-mix(in srgb, var(--accent), transparent 36%);
+  box-shadow:
+    0 0 0 3px color-mix(in srgb, var(--accent), transparent 86%),
+    inset 0 1px 0 color-mix(in srgb, #ffffff, transparent 78%);
+}
+
+.live-preview-block.is-heading .live-preview-block-editor {
+  font-size: 1.08rem;
+  font-weight: 650;
+}
+
+.live-preview-block.is-code .live-preview-block-editor,
+.live-preview-block.is-table .live-preview-block-editor {
+  min-height: 8rem;
+  white-space: pre;
+}
+
 .error-toast,
 .status-toast {
   position: fixed;

@@ -136,7 +136,7 @@ describe('App welcome affordance', () => {
     expect(screen.getByRole('banner')).toHaveClass('is-hidden');
   });
 
-  it('edits a native markdown file and saves it with Cmd+S through the safe save command', async () => {
+  it('uses Obsidian-like live preview editing by default and saves edited blocks with Cmd+S', async () => {
     (window as Window & { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__ = {};
     invokeMock.mockImplementation((command: string, args?: Record<string, unknown>) => {
       if (command === 'take_pending_opened_markdown_file') {
@@ -144,7 +144,7 @@ describe('App welcome affordance', () => {
           path: '/Users/zuiyou/notes/editable.md',
           fileName: 'editable.md',
           baseDir: '/Users/zuiyou/notes',
-          content: '# Editable\n\nBefore save.',
+          content: '# Editable\n\nBefore save.\n\n| Feature | Status |\n| --- | --- |\n| Live Preview | Rendered |',
           modifiedAtMs: 100,
           isSample: false,
         });
@@ -166,8 +166,14 @@ describe('App welcome affordance', () => {
     expect(await screen.findByText('Before save.')).toBeVisible();
 
     fireEvent.click(screen.getByRole('button', { name: '编辑' }));
-    const editor = screen.getByRole('textbox', { name: 'Markdown 源码' });
-    fireEvent.change(editor, { target: { value: '# Editable\n\nAfter save.' } });
+
+    expect(screen.getByRole('table')).toBeVisible();
+    expect(screen.queryByRole('textbox', { name: 'Markdown 源码' })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByText('Before save.'));
+    const blockEditor = screen.getByRole('textbox', { name: /编辑段落块/ });
+    expect(blockEditor).toHaveValue('Before save.');
+    fireEvent.change(blockEditor, { target: { value: 'After **live** save.' } });
 
     expect(screen.getByText('未保存')).toBeVisible();
 
@@ -176,12 +182,24 @@ describe('App welcome affordance', () => {
     await waitFor(() =>
       expect(invokeMock).toHaveBeenCalledWith('save_markdown_file', {
         path: '/Users/zuiyou/notes/editable.md',
-        content: '# Editable\n\nAfter save.',
+        content: '# Editable\n\nAfter **live** save.\n\n| Feature | Status |\n| --- | --- |\n| Live Preview | Rendered |',
       }),
     );
     expect(await screen.findByText('已保存')).toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: '阅读' }));
-    expect(await screen.findByText('After save.')).toBeVisible();
+    expect(await screen.findByText('After', { exact: false })).toBeVisible();
+    expect(screen.getByText('live')).toBeVisible();
+    expect(screen.getByRole('table')).toBeVisible();
+  });
+
+  it('keeps full-source editing available as an explicit source mode', async () => {
+    render(<App />);
+
+    fireEvent.click(screen.getByRole('button', { name: '编辑' }));
+    expect(screen.queryByRole('textbox', { name: 'Markdown 源码' })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: '源码' }));
+    expect(screen.getByRole('textbox', { name: 'Markdown 源码' })).toBeVisible();
   });
 
   it('auto-refreshes the current native document when the source file changes', async () => {
