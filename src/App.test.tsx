@@ -169,7 +169,6 @@ describe('App welcome affordance', () => {
 
     const editorContent = await screen.findByRole('textbox', { name: 'Markdown 编辑器' });
     expect(document.querySelectorAll('.cm-editor')).toHaveLength(1);
-    expect(document.querySelectorAll('.live-preview-block')).toHaveLength(0);
     expect(document.querySelector('.cm-md-heading-1')).toHaveTextContent('# Editable');
     expect(screen.queryByRole('textbox', { name: /编辑.*块/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('textbox', { name: 'Markdown 源码' })).not.toBeInTheDocument();
@@ -229,15 +228,20 @@ describe('App welcome affordance', () => {
     const editorContent = await screen.findByRole('textbox', { name: 'Markdown 编辑器' });
     expect(editorContent).toHaveClass('cm-content');
     expect(document.querySelectorAll('.cm-editor')).toHaveLength(1);
-    expect(document.querySelectorAll('.live-preview-block')).toHaveLength(0);
     expect(document.querySelector('.cm-md-heading-1')).toHaveTextContent('# MarkdownPreview');
     expect(screen.queryByRole('textbox', { name: '编辑标题文本' })).not.toBeInTheDocument();
     expect(screen.queryByRole('textbox', { name: '编辑段落块' })).not.toBeInTheDocument();
 
     const editorRoot = editorContent.closest('.cm-editor') as (HTMLElement & {
       __markdownCodeMirrorView?: {
-        state: { doc: { length: number; toString(): string } };
-        dispatch(spec: { changes: { from: number; insert: string } }): void;
+        state: {
+          doc: {
+            length: number;
+            toString(): string;
+            line(number: number): { from: number; to: number; text: string };
+          };
+        };
+        dispatch(spec: { changes?: { from: number; insert: string }; selection?: { anchor: number } }): void;
       };
     }) | null;
     expect(editorRoot?.__markdownCodeMirrorView).toBeDefined();
@@ -246,6 +250,50 @@ describe('App welcome affordance', () => {
 
     expect(view.state.doc.toString().startsWith('Inserted line\n# MarkdownPreview')).toBe(true);
     await waitFor(() => expect(screen.getByText('未保存')).toBeVisible());
+  });
+
+  it('marks the active CodeMirror line and Markdown line kinds for Live Preview styling', async () => {
+    render(<App />);
+
+    fireEvent.click(screen.getByRole('button', { name: '编辑' }));
+
+    const editorContent = await screen.findByRole('textbox', { name: 'Markdown 编辑器' });
+    const editorRoot = editorContent.closest('.cm-editor') as (HTMLElement & {
+      __markdownCodeMirrorView?: {
+        state: {
+          doc: {
+            length: number;
+            line(number: number): { from: number; to: number; text: string };
+          };
+        };
+        dispatch(spec: { changes?: { from: number; to?: number; insert: string }; selection?: { anchor: number } }): void;
+      };
+    }) | null;
+    const view = editorRoot!.__markdownCodeMirrorView!;
+
+    expect(document.querySelector('.cm-md-active-line')).toHaveTextContent('# MarkdownPreview');
+    expect(document.querySelector('.cm-md-heading-marker')).toHaveTextContent('#');
+
+    view.dispatch({
+      changes: {
+        from: 0,
+        to: view.state.doc.length,
+        insert: '# Demo\n> Quote\n- List item\n```ts\nconst ok = true\n```\n| A | B |\n| - | - |\nText paragraph',
+      },
+    });
+
+    await waitFor(() => expect(document.querySelector('.cm-md-table')).toHaveTextContent('| A | B |'));
+    expect(document.querySelector('.cm-md-blockquote')).toHaveTextContent('> Quote');
+    expect(document.querySelector('.cm-md-list')).toHaveTextContent('- List item');
+    expect(document.querySelector('.cm-md-code-fence')).toHaveTextContent('```ts');
+
+    const paragraphLine = view.state.doc.line(9);
+    view.dispatch({ selection: { anchor: paragraphLine.from } });
+
+    await waitFor(() => {
+      expect(document.querySelector('.cm-md-active-line')).toHaveTextContent('Text paragraph');
+    });
+    expect(document.querySelector('.cm-md-heading-1')).not.toHaveClass('cm-md-active-line');
   });
 
   it('auto-refreshes the current native document when the source file changes', async () => {

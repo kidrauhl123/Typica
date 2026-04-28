@@ -1284,3 +1284,65 @@ bad_tokens= []
 - 继续基于 CodeMirror decorations 做更接近 Obsidian 的 active-line 语法显示/非 active-line 语法弱化。
 - 逐步移除旧 `features/live-preview` block textarea 原型，避免未来误用。
 - 后续再做表格 cell-level editing，不再用 textarea 块编辑假装 WYSIWYG。
+
+## 2026-04-28 22:01 CST — CodeMirror Live Preview 行级样式与 active line
+
+### 背景
+CodeMirror 6 已成为主编辑内核后，本轮继续把编辑模式往 Obsidian-like Live Preview 推进：不再恢复 block textarea 原型，而是在同一个连续编辑器里用 decorations 做 Markdown 行级视觉。
+
+### 本轮完成
+- 扩展 `MarkdownCodeMirrorEditor` 的 CodeMirror decorations：
+  - 当前光标所在行添加 `.cm-md-active-line`；
+  - 标题行添加统一 `.cm-md-heading` 和分级 `.cm-md-heading-1..6`；
+  - 标题 `#` 标记添加 `.cm-md-heading-marker`，active line 时使用 `.cm-md-active-marker` 强调；
+  - 引用、列表、代码围栏、表格行分别添加 `.cm-md-blockquote`、`.cm-md-list`、`.cm-md-code-fence`、`.cm-md-table`；
+  - selection 变化时重新计算 active-line decoration，避免光标移动后高亮停留在旧行。
+- 清理旧 block textarea 原型：删除 `src/features/live-preview/LivePreviewEditor.tsx`、`markdownBlocks.ts`、`markdownBlocks.test.ts`，并移除旧 `.live-preview-*` / heading textarea 相关 CSS。
+- 保留源码模式底层分支、阅读模式 MarkdownRenderer、dirty 状态和 Rust 安全保存链路。
+
+### 测试与验证
+- 新增/更新 `src/App.test.tsx`，覆盖：
+  - 编辑模式仍是单一 `.cm-editor`；
+  - active line 会随 CodeMirror selection 移动；
+  - 标题 marker、引用、列表、代码围栏、表格行都能生成对应 Live Preview 样式类；
+  - 不再依赖旧 block textarea 类名。
+- 已通过：
+
+```text
+npm run check
+npm run test
+npm run build
+```
+
+- 测试结果：
+
+```text
+16 个前端测试文件通过
+46 个前端测试通过
+```
+
+- 兼容扫描继续通过：
+
+```text
+bad_tokens= []
+```
+
+- 浏览器/dev 验证：
+  - 编辑模式为单一连续 CodeMirror editor；
+  - `# Demo` 标题、引用、列表、代码围栏、表格行有不同样式；
+  - 当前行有轻微高亮；
+  - CodeMirror selection 移动后 active-line 高亮跟随移动；
+  - 控制台无 JS error。
+- Rust/Tauri 验证与打包通过：
+
+```text
+cargo +stable fmt --manifest-path src-tauri/Cargo.toml
+cargo +stable test --manifest-path src-tauri/Cargo.toml
+cargo +stable check --manifest-path src-tauri/Cargo.toml
+cargo +stable clippy --manifest-path src-tauri/Cargo.toml -- -D warnings
+npm run tauri:build
+```
+
+### 下一步
+- 继续做更细的 CodeMirror inline decorations：加粗/斜体/link marker 的非 active 弱化与 active 显示。
+- 后续再做表格 cell-level editing，不回退到 block textarea 架构。

@@ -17,23 +17,73 @@ declare global {
   }
 }
 
-function headingClassForLine(text: string) {
+function markdownLineClasses(text: string) {
+  const trimmed = text.trim();
+  const classes: string[] = [];
+  const heading = /^(#{1,6})(?:\s|$)/.exec(text);
+
+  if (heading) {
+    classes.push('cm-md-heading', `cm-md-heading-${heading[1].length}`);
+    return classes;
+  }
+
+  if (/^(```|~~~)/.test(trimmed)) {
+    classes.push('cm-md-code-fence');
+    return classes;
+  }
+
+  if (/^>\s?/.test(trimmed)) {
+    classes.push('cm-md-blockquote');
+    return classes;
+  }
+
+  if (/^(?:[-+*]|\d+[.)])\s+/.test(trimmed)) {
+    classes.push('cm-md-list');
+    return classes;
+  }
+
+  if (/^\|.*\|$/.test(trimmed)) {
+    classes.push('cm-md-table');
+    return classes;
+  }
+
+  if (trimmed.length > 0) {
+    classes.push('cm-md-paragraph');
+  }
+
+  return classes;
+}
+
+function headingMarkerRange(text: string) {
   const match = /^(#{1,6})(?:\s|$)/.exec(text);
   if (!match) return null;
-  return `cm-md-heading-${match[1].length}`;
+  return { from: 0, to: match[1].length };
 }
 
 function buildLivePreviewDecorations(view: EditorView) {
   const builder = new RangeSetBuilder<Decoration>();
+  const activeLineNumber = view.state.doc.lineAt(view.state.selection.main.head).number;
 
   for (const { from, to } of view.visibleRanges) {
     for (let position = from; position <= to; ) {
       const line = view.state.doc.lineAt(position);
-      const headingClass = headingClassForLine(line.text);
-      if (headingClass) {
-        builder.add(line.from, line.from, Decoration.line({ class: headingClass }));
-      } else if (line.text.trim().length > 0) {
-        builder.add(line.from, line.from, Decoration.line({ class: 'cm-md-paragraph' }));
+      const classes = markdownLineClasses(line.text);
+      const isActiveLine = line.number === activeLineNumber;
+      if (isActiveLine) classes.push('cm-md-active-line');
+
+      if (classes.length > 0) {
+        builder.add(line.from, line.from, Decoration.line({ class: classes.join(' ') }));
+      }
+
+      const headingMarker = headingMarkerRange(line.text);
+      if (headingMarker) {
+        builder.add(
+          line.from + headingMarker.from,
+          line.from + headingMarker.to,
+          Decoration.mark({
+            class: `cm-md-syntax-marker cm-md-heading-marker${isActiveLine ? ' cm-md-active-marker' : ''}`,
+          }),
+        );
       }
 
       if (line.to >= to) break;
@@ -53,7 +103,7 @@ const livePreviewDecorations = ViewPlugin.fromClass(
     }
 
     update(update: ViewUpdate) {
-      if (update.docChanged || update.viewportChanged) {
+      if (update.docChanged || update.viewportChanged || update.selectionSet) {
         this.decorations = buildLivePreviewDecorations(update.view);
       }
     }
