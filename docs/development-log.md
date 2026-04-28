@@ -1236,3 +1236,26 @@ bad_tokens= []
 ### 下一步建议
 - 继续做表格渲染态单元格编辑；
 - 再补 `Esc`、点击外部提交、撤销/重做、中文输入法组合输入等编辑手感验证。
+
+## 2026-04-28 21:08 CST — 重新评估 Live Preview 编辑架构
+
+### 背景
+用户反馈当前 Live Preview 体验仍然很差：标题在预览和编辑态的格式不完全一致，Enter/连续换行不顺畅，光标在标题时按 ↓ 无法自然进入正文。用户要求整体参考 Obsidian 的做法。
+
+### 调研结论
+- Obsidian 主应用不是开源软件，`obsidianmd/obsidian-releases` 明确说明不包含 Obsidian 源码；不应依赖反编译或私有实现。
+- Obsidian 公开插件文档和 API 说明显示其 Markdown 编辑器基于 CodeMirror 6，Live Preview 通过 CM6 editor extensions / decorations / state fields 等机制实现。
+- 当前项目的块级 textarea 交换方案不是连续编辑器：每个块有独立 DOM/focus/selection，方向键、连续换行、光标跨块移动都需要自行重写，很难达到 Obsidian 的手感。
+
+### 架构判断
+停止继续把 `LivePreviewEditor` 的 block textarea 原型当作主编辑内核打补丁。下一阶段应迁移到 CodeMirror 6：
+- 阅读模式继续使用现有 `MarkdownRenderer`；
+- 编辑模式改成单一 CodeMirror Markdown 文档；
+- Live Preview 逐步用 CM6 line/decorations/widget 做标题、段落、inline syntax 的视觉层；
+- 保留现有 Rust 安全保存、dirty、自动刷新暂停等边界。
+
+### 计划文档
+已新增：`docs/plans/2026-04-28-codemirror-live-preview-editor.md`。
+
+### 下一步
+先做 Phase 1：引入 CodeMirror 6 连续编辑器，确保 Enter、方向键、连续换行、Cmd+S 保存都自然可用；之后再做标题/正文视觉与阅读模式对齐。
