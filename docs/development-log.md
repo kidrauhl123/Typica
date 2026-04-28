@@ -893,3 +893,117 @@ bad_tokens= []
 ### 下一步建议
 
 继续做 **当前文档搜索**：支持 Cmd+F / 搜索框，在当前 Markdown 中查找标题和正文，高亮匹配项并跳转上一个/下一个。搜索跳转也应复用“先隐藏顶部栏，再跳转到目标”的规则。
+
+## 2026-04-28 19:27 CST — 源码编辑、Cmd+S 安全保存与当前文档搜索
+
+### 背景
+
+产品方向从纯 Markdown 阅读器进入 **Typora-like 轻编辑器** 阶段：仍保持打开后像排版文章一样好读，但补上日常使用最基本的编辑和搜索能力。
+
+本轮目标：
+
+- 支持当前文档搜索：`Cmd/Ctrl+F` 打开搜索框，高亮匹配项，支持上一个/下一个和 `Esc` 关闭。
+- 支持阅读/编辑切换：第一版先做源码编辑模式，不直接上复杂 WYSIWYG。
+- 支持真实本地 Markdown 文件 `Cmd/Ctrl+S` 保存。
+- 保存继续走 Rust 安全边界，不让前端任意写文件。
+
+### 已完成
+
+#### 当前文档搜索
+
+- 新增 `src/features/search/domSearch.ts`，用 DOM `TreeWalker` 搜索渲染后的正文文本。
+- 匹配项用 `<mark class="search-match">` 高亮，当前匹配项用 `.is-current` 强调。
+- `Cmd/Ctrl+F` 打开搜索框；`Enter` 跳到下一个，`Shift+Enter` 跳到上一个，`Esc` 关闭并清理高亮。
+- 搜索跳转复用顶部栏隐藏策略，避免匹配位置被顶部栏遮挡。
+- 搜索计数和 DOM 高亮分离：先 `countSearchMatches` 统计，再在 layout effect 后高亮，避免 React 重渲染导致表格等区域计数和高亮不一致。
+- 进入源码编辑模式时自动关闭阅读态搜索，避免在 textarea/source editor 里做 DOM 高亮。
+
+#### 源码编辑模式
+
+- 顶部新增轻量“编辑/阅读”模式切换。
+- 编辑模式显示原生 textarea 源码编辑器，保留低干扰阅读器 chrome。
+- 新增 `draftContent` 和 dirty 状态，顶部显示未保存状态。
+- 自动刷新在编辑模式或 dirty 状态暂停，避免外部文件轮询覆盖未保存内容。
+- 切回阅读模式后预览使用最新文档内容。
+
+#### Cmd+S 安全保存
+
+- 前端新增 `saveMarkdownFile(path, content)` wrapper；非 Tauri 环境给出“保存只能在桌面 App 中使用”的错误。
+- Rust 新增 `save_markdown_file(path, content)` command。
+- 保存前复用现有安全校验：
+  - canonicalize 路径；
+  - 必须是普通文件；
+  - 只允许 `.md/.markdown/.mdown/.mkd`；
+  - 内容大小不超过 10MB；
+  - 写入后重新读取文件并返回更新后的 `MarkdownDocument` / `modifiedAtMs`。
+- 示例文档或无真实 path 的文档不允许保存，会提示先打开真实 Markdown 文件。
+
+### 新增/调整测试
+
+- `src/App.test.tsx`：覆盖搜索快捷键、搜索计数/高亮/跳转、编辑模式、dirty 状态、保存按钮和 `Cmd+S` 行为。
+- `fileSave.test.ts`：静态保护前端保存 wrapper、Rust `save_markdown_file` command、invoke handler 注册和保存安全校验链路。
+- `src-tauri/src/main.rs`：新增 Rust 保存测试，确认写入 Markdown 文件后会返回更新内容和修改时间。
+
+### 验证
+
+已通过：
+
+```text
+npm run check
+npm run test
+npm run build
+cargo +stable fmt --manifest-path src-tauri/Cargo.toml
+cargo +stable test --manifest-path src-tauri/Cargo.toml
+cargo +stable check --manifest-path src-tauri/Cargo.toml
+cargo +stable clippy --manifest-path src-tauri/Cargo.toml -- -D warnings
+npm run tauri:build
+```
+
+兼容性扫描通过：
+
+```text
+bad_tokens= []
+```
+
+确认打包 JS 中仍未出现旧 WKWebView 风险 token：
+
+```text
+(?<
+(?<=
+(?<!
+shiki
+@shikijs
+gfm-autolink
+```
+
+### 浏览器/真实 App 验证
+
+Browser/dev 验证：
+
+- `Cmd+F` 能打开搜索框。
+- 搜索“表格”显示 `1 / 4`，DOM 中 4 个匹配项均有高亮。
+- `Enter` 跳到下一个匹配项，并隐藏顶部栏。
+- `Esc` 关闭搜索并清理所有 `<mark>`。
+- 点击编辑按钮进入源码编辑器。
+
+真实 macOS App 验证：
+
+- 使用 Open With 打开 `/tmp/markdownpreview-native-edit-test.md`。
+- `Cmd+F` 打开搜索框，粘贴 `NativeNeedle` 后显示 `1 / 2`，正文/表格匹配项可见并高亮。
+- 点击“编辑”进入源码编辑模式，真实 App 中显示 Markdown textarea。
+- 在编辑器中把正文改为 `Saved by CmdS verification.`，按 `Cmd+S` 保存。
+- 读取磁盘文件确认内容已写回。
+- 切回阅读模式后，预览中显示 `Saved by CmdS verification.`，不是源码 textarea。
+
+截图路径：
+
+```text
+/tmp/markdownpreview-native-search-paste.png
+/tmp/markdownpreview-native-edit-mode.png
+/tmp/markdownpreview-native-after-cmds-save.png
+/tmp/markdownpreview-native-preview-after-save.png
+```
+
+### 下一步建议
+
+下一阶段继续沿着 Typora-like 轻编辑器路线推进，优先做 **分屏实时预览**：左侧源码编辑，右侧实时预览，并保持当前单栏阅读模式不变。之后再评估是否引入更高级编辑内核，逐步接近真正 WYSIWYG。

@@ -7,6 +7,7 @@ import { gfmTaskListItem } from 'micromark-extension-gfm-task-list-item';
 import { gfmStrikethroughFromMarkdown } from 'mdast-util-gfm-strikethrough';
 import { gfmTableFromMarkdown } from 'mdast-util-gfm-table';
 import { gfmTaskListItemFromMarkdown } from 'mdast-util-gfm-task-list-item';
+import type { Ref } from 'react';
 import type { ThemeName } from '../../shared/types';
 import { resolveMarkdownImageSrc } from './resolveAssetUrl';
 import { CodeBlock } from './CodeBlock';
@@ -15,6 +16,7 @@ type MarkdownRendererProps = {
   content: string;
   baseDir: string | null;
   theme: ThemeName;
+  articleRef?: Ref<HTMLElement>;
 };
 
 function isExternalHref(href: string | undefined) {
@@ -34,9 +36,9 @@ function remarkWebKitSafeGfm(this: any) {
   );
 }
 
-export function MarkdownRenderer({ content, baseDir, theme }: MarkdownRendererProps) {
+export function MarkdownRenderer({ content, baseDir, theme, articleRef }: MarkdownRendererProps) {
   return (
-    <article className="markdown-body">
+    <article className="markdown-body" ref={articleRef}>
       <ReactMarkdown
         remarkPlugins={[remarkWebKitSafeGfm]}
         rehypePlugins={[rehypeSlug]}

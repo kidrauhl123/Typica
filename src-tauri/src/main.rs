@@ -73,6 +73,11 @@ async fn refresh_markdown_file(
 }
 
 #[tauri::command]
+async fn save_markdown_file(path: String, content: String) -> Result<MarkdownDocument, String> {
+    write_markdown_file(PathBuf::from(path), content)
+}
+
+#[tauri::command]
 fn take_pending_opened_markdown_file(
     pending: tauri::State<'_, PendingOpenedDocument>,
 ) -> Result<Option<MarkdownDocument>, String> {
@@ -214,6 +219,19 @@ fn read_selected_markdown_file(path_buf: PathBuf) -> Result<MarkdownDocument, St
     })
 }
 
+fn write_markdown_file(path_buf: PathBuf, content: String) -> Result<MarkdownDocument, String> {
+    if content.len() as u64 > MAX_MARKDOWN_BYTES {
+        return Err("文件过大：当前版本最多保存 10 MB 的 Markdown 文件".to_string());
+    }
+
+    let canonical_path = path_buf
+        .canonicalize()
+        .map_err(|error| format!("无法访问当前文件：{error}"))?;
+    validated_markdown_metadata(&canonical_path)?;
+    fs::write(&canonical_path, content).map_err(|error| format!("保存文件失败：{error}"))?;
+    read_selected_markdown_file(canonical_path)
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let app = tauri::Builder::default()
@@ -256,6 +274,7 @@ pub fn run() {
             open_dropped_markdown_file,
             open_recent_markdown_file,
             refresh_markdown_file,
+            save_markdown_file,
             take_pending_opened_markdown_file
         ])
         .build(tauri::generate_context!())
@@ -386,5 +405,21 @@ mod tests {
             read_first_opened_markdown_url(&urls).expect("non-file URL should not be an error");
 
         assert!(document.is_none());
+    }
+
+    #[test]
+    fn write_markdown_file_updates_existing_markdown_document() {
+        let path = unique_temp_path("editable.md");
+        fs::write(&path, "# Before").expect("temp markdown should be written");
+
+        let document = write_markdown_file(path.clone(), "# After\n\nSaved.".to_string())
+            .expect("markdown file should be saved");
+
+        assert!(document.content.contains("Saved."));
+        assert_eq!(
+            fs::read_to_string(&path).expect("file should be readable"),
+            "# After\n\nSaved."
+        );
+        let _ = fs::remove_file(path);
     }
 }

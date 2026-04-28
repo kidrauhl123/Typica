@@ -118,6 +118,8 @@ button {
 
 .icon-button,
 .open-file-button,
+.mode-button,
+.save-button,
 .ghost-button,
 .primary-button {
   min-height: 32px;
@@ -149,7 +151,9 @@ button {
   color: var(--accent-strong);
 }
 
-.open-file-button {
+.open-file-button,
+.mode-button,
+.save-button {
   display: inline-flex;
   align-items: center;
   gap: 7px;
@@ -161,7 +165,39 @@ button {
   font-weight: 620;
 }
 
+.mode-button.is-active {
+  border-color: color-mix(in srgb, var(--accent), transparent 50%);
+  color: var(--accent-strong);
+}
+
+.save-button {
+  border-color: color-mix(in srgb, var(--accent), transparent 35%);
+  background: color-mix(in srgb, var(--accent), transparent 88%);
+  color: var(--accent-strong);
+}
+
+.save-button:disabled {
+  cursor: default;
+  opacity: 0.45;
+}
+
+.dirty-indicator {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  border-radius: 999px;
+  padding: 0 8px;
+  background: color-mix(in srgb, var(--accent), transparent 90%);
+  color: var(--accent-strong);
+  font-size: 11px;
+  font-weight: 680;
+}
+
 .open-file-button:hover,
+.mode-button:hover,
+.mode-button:focus-visible,
+.save-button:hover:not(:disabled),
+.save-button:focus-visible:not(:disabled),
 .open-file-button:focus-visible {
   border-color: color-mix(in srgb, var(--accent), transparent 48%);
   background: color-mix(in srgb, var(--accent), transparent 91%);
@@ -199,6 +235,8 @@ button {
 .ghost-button:hover,
 .primary-button:hover,
 .icon-button:hover,
+.mode-button:hover,
+.save-button:hover:not(:disabled),
 .open-file-button:hover {
   transform: translateY(-1px);
 }
@@ -455,6 +493,96 @@ button {
   line-height: 1.5;
 }
 
+.search-popover {
+  position: fixed;
+  z-index: 32;
+  top: 56px;
+  right: 18px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  border: 1px solid color-mix(in srgb, var(--border-subtle), transparent 30%);
+  border-radius: 999px;
+  padding: 7px;
+  background: color-mix(in srgb, var(--chrome-bg), transparent 4%);
+  box-shadow: var(--shadow-soft);
+  backdrop-filter: blur(18px) saturate(1.12);
+}
+
+.search-popover input {
+  width: min(260px, 42vw);
+  border: 0;
+  outline: 0;
+  padding: 5px 8px 5px 10px;
+  background: transparent;
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 13px;
+}
+
+.search-count {
+  min-width: 48px;
+  color: var(--text-muted);
+  font-size: 12px;
+  text-align: center;
+}
+
+.search-popover button {
+  display: grid;
+  width: 26px;
+  height: 26px;
+  place-items: center;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.search-popover button:hover,
+.search-popover button:focus-visible {
+  border-color: color-mix(in srgb, var(--border-subtle), transparent 36%);
+  color: var(--accent-strong);
+}
+
+.search-match {
+  border-radius: 4px;
+  padding: 0 0.08em;
+  background: color-mix(in srgb, #f2c94c, transparent 28%);
+  color: inherit;
+}
+
+.search-match.is-current {
+  background: color-mix(in srgb, var(--accent), transparent 35%);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent), transparent 70%);
+}
+
+.editor-panel {
+  grid-column: 1;
+  width: 100%;
+  min-height: calc(100vh - 170px);
+}
+
+.editor-panel textarea {
+  width: 100%;
+  min-height: calc(100vh - 170px);
+  resize: vertical;
+  border: 1px solid color-mix(in srgb, var(--border-subtle), transparent 24%);
+  border-radius: 22px;
+  padding: 26px 28px;
+  background: color-mix(in srgb, var(--page-bg), transparent 6%);
+  color: var(--text-primary);
+  box-shadow: var(--shadow-soft);
+  outline: none;
+  font-family: 'SF Mono', 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 14px;
+  line-height: 1.72;
+}
+
+.editor-panel textarea:focus {
+  border-color: color-mix(in srgb, var(--accent), transparent 46%);
+}
+
 .error-toast,
 .status-toast {
   position: fixed;
@@ -550,13 +678,17 @@ button {
 
   .icon-button,
   .open-file-button,
+  .mode-button,
+  .save-button,
   .ghost-button,
   .primary-button {
     min-height: 30px;
     font-size: 12px;
   }
 
-  .open-file-button {
+  .open-file-button,
+  .mode-button,
+  .save-button {
     padding: 0 10px;
   }
 

@@ -71,6 +71,14 @@ export async function refreshMarkdownFile(path: string, knownModifiedAtMs: numbe
   return invoke<MarkdownDocument | null>('refresh_markdown_file', { path, knownModifiedAtMs: knownModifiedAtMs ?? null });
 }
 
+export async function saveMarkdownFile(path: string, content: string): Promise<MarkdownDocument> {
+  if (!isTauriRuntime()) {
+    throw new Error('保存只能在桌面 App 中使用');
+  }
+
+  return invoke<MarkdownDocument>('save_markdown_file', { path, content });
+}
+
 export async function openDroppedMarkdownPath(path: string): Promise<MarkdownDocument> {
   if (!isMarkdownFileName(path)) {
     throw new Error('请拖入 .md、.markdown、.mdown 或 .mkd Markdown 文件');

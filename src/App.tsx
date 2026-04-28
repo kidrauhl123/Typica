@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type SVGProps } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import type { ReactNode, SVGProps } from 'react';
 import type { MarkdownDocument } from './shared/types';
 import {
   isTauriRuntime,
@@ -6,6 +7,7 @@ import {
   openRecentMarkdownFile,
   readBrowserMarkdownFile,
   refreshMarkdownFile,
+  saveMarkdownFile,
   takePendingOpenedMarkdownFile,
 } from './features/file/openMarkdownFile';
 import {
@@ -21,6 +23,7 @@ import { extractToc } from './features/markdown/extractToc';
 import { ThemeProvider, useTheme } from './features/theme/ThemeProvider';
 import { Toc } from './features/toc/Toc';
 import { useActiveHeading } from './features/toc/useActiveHeading';
+import { clearSearchHighlights, countSearchMatches, highlightSearchMatches, setActiveSearchMatch } from './features/search/domSearch';
 
 const sampleDocument: MarkdownDocument = {
   path: null,
@@ -47,7 +50,7 @@ declare global {
   }
 }
 
-type IconName = 'toc' | 'moon' | 'sun' | 'folder';
+type IconName = 'toc' | 'moon' | 'sun' | 'folder' | 'search' | 'edit' | 'reader';
 
 function ChromeIcon({ name, ...props }: { name: IconName } & SVGProps<SVGSVGElement>) {
   const paths: Record<IconName, ReactNode> = {
@@ -78,6 +81,25 @@ function ChromeIcon({ name, ...props }: { name: IconName } & SVGProps<SVGSVGElem
         <path d="M4 10h16" />
       </>
     ),
+    search: (
+      <>
+        <circle cx="10.7" cy="10.7" r="5.9" />
+        <path d="m15.1 15.1 4.1 4.1" />
+      </>
+    ),
+    edit: (
+      <>
+        <path d="M4.6 19.4h14.8" />
+        <path d="M6.8 15.8 15.9 6.7l2.3 2.3-9.1 9.1-3.2.9Z" />
+      </>
+    ),
+    reader: (
+      <>
+        <path d="M5 5.5h9a3 3 0 0 1 3 3v10H8a3 3 0 0 0-3 3Z" />
+        <path d="M9 9h4.8" />
+        <path d="M9 12.5h4.8" />
+      </>
+    ),
   };
 
   return (
@@ -95,6 +117,16 @@ function ReaderApp() {
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [dropActive, setDropActive] = useState(false);
   const [topChromeHidden, setTopChromeHidden] = useState(false);
+  const [mode, setMode] = useState<'read' | 'edit'>('read');
+  const [draftContent, setDraftContent] = useState(sampleDocument.content);
+  const [isDirty, setIsDirty] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [searchMatchCount, setSearchMatchCount] = useState(0);
+  const [activeSearchIndex, setActiveSearchIndex] = useState(0);
+  const articleRef = useRef<HTMLElement | null>(null);
+  const searchMatchesRef = useRef<HTMLElement[]>([]);
   const tocJumpHideUntilRef = useRef(0);
   const { theme, toggleTheme } = useTheme();
 
@@ -114,6 +146,10 @@ function ReaderApp() {
       options: { scrollToTop?: boolean; announceRefresh?: boolean } = {},
     ) => {
       setDocument(nextDocument);
+      setDraftContent(nextDocument.content);
+      setIsDirty(false);
+      setMode('read');
+      setSearchQuery('');
       setRecentFiles(addRecentMarkdownFile(nextDocument));
       setError(null);
       setDropActive(false);
@@ -162,6 +198,66 @@ function ReaderApp() {
     setTopChromeHidden(true);
   }, []);
 
+  const showStatus = useCallback((message: string) => {
+    setStatusMessage(message);
+    window.setTimeout(() => setStatusMessage(null), 1600);
+  }, []);
+
+  const handleSave = useCallback(async () => {
+    if (isSaving) return;
+    if (!isDirty) {
+      showStatus('没有需要保存的修改');
+      return;
+    }
+    if (!document.path || document.isSample) {
+      setError('示例文档或浏览器临时文件不能直接保存，请先打开一个本地 Markdown 文件');
+      return;
+    }
+
+    setIsSaving(true);
+    setError(null);
+    try {
+      const savedDocument = await saveMarkdownFile(document.path, draftContent);
+      setDocument(savedDocument);
+      setDraftContent(savedDocument.content);
+      setIsDirty(false);
+      setRecentFiles(addRecentMarkdownFile(savedDocument));
+      showStatus('已保存');
+    } catch (event) {
+      showError(event);
+    } finally {
+      setIsSaving(false);
+    }
+  }, [document.isSample, document.path, draftContent, isDirty, isSaving, showError, showStatus]);
+
+  const navigateSearch = useCallback(
+    (direction: 1 | -1) => {
+      const matches = searchMatchesRef.current;
+      if (matches.length === 0) return;
+      const nextIndex = (activeSearchIndex + direction + matches.length) % matches.length;
+      setActiveSearchIndex(nextIndex);
+      setActiveSearchMatch(matches, nextIndex);
+      tocJumpHideUntilRef.current = Date.now() + 900;
+      setTopChromeHidden(true);
+      matches[nextIndex]?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    },
+    [activeSearchIndex],
+  );
+
+  const handleSearchKeyDown = useCallback(
+    (event: React.KeyboardEvent<HTMLInputElement>) => {
+      if (event.key === 'Enter') {
+        event.preventDefault();
+        navigateSearch(event.shiftKey ? -1 : 1);
+      }
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        setSearchOpen(false);
+      }
+    },
+    [navigateSearch],
+  );
+
   useEffect(() => {
     let previousY = window.scrollY;
 
@@ -193,6 +289,56 @@ function ReaderApp() {
     window.addEventListener('scroll', handleScroll, { passive: true });
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
+
+  useEffect(() => {
+    function handleGlobalKeyDown(event: KeyboardEvent) {
+      const usesCommandKey = event.metaKey || event.ctrlKey;
+      if (!usesCommandKey) return;
+
+      if (event.key.toLocaleLowerCase() === 'f') {
+        event.preventDefault();
+        setMode('read');
+        setSearchOpen(true);
+        setTopChromeHidden(false);
+      }
+
+      if (event.key.toLocaleLowerCase() === 's') {
+        event.preventDefault();
+        void handleSave();
+      }
+    }
+
+    window.addEventListener('keydown', handleGlobalKeyDown);
+    return () => window.removeEventListener('keydown', handleGlobalKeyDown);
+  }, [handleSave]);
+
+  useEffect(() => {
+    const root = articleRef.current;
+    if (!root || mode !== 'read' || !searchOpen) {
+      if (root) clearSearchHighlights(root);
+      searchMatchesRef.current = [];
+      setSearchMatchCount(0);
+      setActiveSearchIndex(0);
+      return;
+    }
+
+    clearSearchHighlights(root);
+    const nextCount = countSearchMatches(root, searchQuery);
+    searchMatchesRef.current = [];
+    setSearchMatchCount(nextCount);
+    setActiveSearchIndex(0);
+  }, [document.content, mode, searchOpen, searchQuery]);
+
+  useLayoutEffect(() => {
+    const root = articleRef.current;
+    if (!root || mode !== 'read' || !searchOpen) return;
+
+    const matches = highlightSearchMatches(root, searchQuery);
+    searchMatchesRef.current = matches;
+    setActiveSearchMatch(matches, activeSearchIndex);
+
+    return () => clearSearchHighlights(root);
+  }, [activeSearchIndex, document.content, mode, searchMatchCount, searchOpen, searchQuery]);
 
   useEffect(() => {
     if (!isTauriRuntime()) return;
@@ -237,7 +383,7 @@ function ReaderApp() {
   }, [loadDocument, showError]);
 
   useEffect(() => {
-    if (!isTauriRuntime() || document.isSample || !document.path) return;
+    if (!isTauriRuntime() || mode === 'edit' || isDirty || document.isSample || !document.path) return;
 
     let disposed = false;
     const currentPath = document.path;
@@ -259,7 +405,7 @@ function ReaderApp() {
       disposed = true;
       window.clearInterval(intervalId);
     };
-  }, [document.isSample, document.modifiedAtMs, document.path, loadDocument]);
+  }, [document.isSample, document.modifiedAtMs, document.path, isDirty, loadDocument, mode]);
 
   function handleBrowserDragOver(event: React.DragEvent<HTMLElement>) {
     if (!eventHasFiles(event)) return;
@@ -311,6 +457,44 @@ function ReaderApp() {
         <div className="top-actions">
           <button
             type="button"
+            className={`mode-button${mode === 'edit' ? ' is-active' : ''}`}
+            aria-pressed={mode === 'edit'}
+            onClick={() => {
+              setMode((value) => {
+                const nextMode = value === 'edit' ? 'read' : 'edit';
+                if (nextMode === 'edit') {
+                  setSearchOpen(false);
+                  setSearchQuery('');
+                }
+                return nextMode;
+              });
+            }}
+          >
+            <ChromeIcon name={mode === 'edit' ? 'reader' : 'edit'} className="chrome-icon" />
+            <span>{mode === 'edit' ? '阅读' : '编辑'}</span>
+          </button>
+          {isDirty ? <span className="dirty-indicator">未保存</span> : null}
+          {mode === 'edit' ? (
+            <button type="button" className="save-button" disabled={!isDirty || isSaving} onClick={() => void handleSave()}>
+              {isSaving ? '保存中' : '保存'}
+            </button>
+          ) : null}
+          <button
+            type="button"
+            className={`icon-button${searchOpen ? ' is-active' : ''}`}
+            aria-label="搜索"
+            aria-pressed={searchOpen}
+            title="搜索 · Cmd+F"
+            onClick={() => {
+              setMode('read');
+              setSearchOpen((value) => !value);
+              setTopChromeHidden(false);
+            }}
+          >
+            <ChromeIcon name="search" className="chrome-icon" />
+          </button>
+          <button
+            type="button"
             className={`icon-button${tocVisible ? ' is-active' : ''}`}
             aria-label={tocLabel}
             aria-pressed={tocVisible}
@@ -334,6 +518,39 @@ function ReaderApp() {
           </button>
         </div>
       </header>
+
+      {searchOpen && mode === 'read' ? (
+        <section className="search-popover" role="search" aria-label="当前文档搜索">
+          <input
+            type="search"
+            aria-label="搜索当前文档"
+            value={searchQuery}
+            autoFocus
+            placeholder="搜索当前文档…"
+            onChange={(event) => setSearchQuery(event.target.value)}
+            onKeyDown={handleSearchKeyDown}
+          />
+          <span className="search-count">
+            {searchMatchCount > 0 ? activeSearchIndex + 1 : 0} / {searchMatchCount}
+          </span>
+          <button type="button" aria-label="上一个搜索结果" onClick={() => navigateSearch(-1)}>
+            ↑
+          </button>
+          <button type="button" aria-label="下一个搜索结果" onClick={() => navigateSearch(1)}>
+            ↓
+          </button>
+          <button
+            type="button"
+            aria-label="关闭搜索"
+            onClick={() => {
+              setSearchOpen(false);
+              setSearchQuery('');
+            }}
+          >
+            ×
+          </button>
+        </section>
+      ) : null}
 
       {error ? <div className="error-toast">{error}</div> : null}
       {statusMessage ? (
@@ -395,8 +612,24 @@ function ReaderApp() {
           </section>
         ) : null}
 
-        <MarkdownRenderer content={document.content} baseDir={document.baseDir} theme={theme} />
-        <Toc items={tocItems} activeId={activeId} visible={tocVisible} onNavigate={handleTocNavigate} />
+        {mode === 'edit' ? (
+          <section className="editor-panel" aria-label="Markdown 编辑器">
+            <textarea
+              aria-label="Markdown 源码"
+              value={draftContent}
+              spellCheck={false}
+              onChange={(event) => {
+                setDraftContent(event.target.value);
+                setIsDirty(event.target.value !== document.content);
+              }}
+            />
+          </section>
+        ) : (
+          <>
+            <MarkdownRenderer content={document.content} baseDir={document.baseDir} theme={theme} articleRef={articleRef} />
+            <Toc items={tocItems} activeId={activeId} visible={tocVisible} onNavigate={handleTocNavigate} />
+          </>
+        )}
       </main>
     </div>
   );

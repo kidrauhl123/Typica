@@ -23,6 +23,7 @@ class MockIntersectionObserver {
 beforeEach(() => {
   vi.stubGlobal('IntersectionObserver', MockIntersectionObserver);
   vi.stubGlobal('scrollTo', vi.fn());
+  Element.prototype.scrollIntoView = vi.fn();
   Reflect.deleteProperty(window, '__TAURI_INTERNALS__');
   Reflect.deleteProperty(window, '__MARKDOWN_PREVIEW_REFRESH_INTERVAL_MS__');
   invokeMock.mockReset();
@@ -117,6 +118,70 @@ describe('App welcome affordance', () => {
     await waitFor(() => expect(invokeMock).toHaveBeenCalledWith('open_recent_markdown_file', { path: '/Users/zuiyou/notes/product-plan.md' }));
     expect(await screen.findByRole('heading', { name: 'Product Plan' })).toBeVisible();
     expect(screen.getByText('Reopened from recent files.')).toBeVisible();
+  });
+
+  it('opens current-document search with Cmd+F, highlights matches, and jumps through results', async () => {
+    render(<App />);
+
+    fireEvent.keyDown(window, { key: 'f', metaKey: true });
+    const searchBox = screen.getByRole('searchbox', { name: '搜索当前文档' });
+    fireEvent.change(searchBox, { target: { value: '表格' } });
+
+    await waitFor(() => expect(document.querySelectorAll('mark.search-match').length).toBeGreaterThan(0));
+    expect(screen.getByText(/1 \/ \d+/)).toBeVisible();
+
+    fireEvent.keyDown(searchBox, { key: 'Enter' });
+
+    expect(Element.prototype.scrollIntoView).toHaveBeenCalled();
+    expect(screen.getByRole('banner')).toHaveClass('is-hidden');
+  });
+
+  it('edits a native markdown file and saves it with Cmd+S through the safe save command', async () => {
+    (window as Window & { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__ = {};
+    invokeMock.mockImplementation((command: string, args?: Record<string, unknown>) => {
+      if (command === 'take_pending_opened_markdown_file') {
+        return Promise.resolve({
+          path: '/Users/zuiyou/notes/editable.md',
+          fileName: 'editable.md',
+          baseDir: '/Users/zuiyou/notes',
+          content: '# Editable\n\nBefore save.',
+          modifiedAtMs: 100,
+          isSample: false,
+        });
+      }
+      if (command === 'save_markdown_file') {
+        return Promise.resolve({
+          path: args?.path,
+          fileName: 'editable.md',
+          baseDir: '/Users/zuiyou/notes',
+          content: args?.content,
+          modifiedAtMs: 200,
+          isSample: false,
+        });
+      }
+      return Promise.resolve(null);
+    });
+
+    render(<App />);
+    expect(await screen.findByText('Before save.')).toBeVisible();
+
+    fireEvent.click(screen.getByRole('button', { name: '编辑' }));
+    const editor = screen.getByRole('textbox', { name: 'Markdown 源码' });
+    fireEvent.change(editor, { target: { value: '# Editable\n\nAfter save.' } });
+
+    expect(screen.getByText('未保存')).toBeVisible();
+
+    fireEvent.keyDown(window, { key: 's', metaKey: true });
+
+    await waitFor(() =>
+      expect(invokeMock).toHaveBeenCalledWith('save_markdown_file', {
+        path: '/Users/zuiyou/notes/editable.md',
+        content: '# Editable\n\nAfter save.',
+      }),
+    );
+    expect(await screen.findByText('已保存')).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: '阅读' }));
+    expect(await screen.findByText('After save.')).toBeVisible();
   });
 
   it('auto-refreshes the current native document when the source file changes', async () => {
