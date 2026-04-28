@@ -192,14 +192,32 @@ describe('App welcome affordance', () => {
     expect(screen.getByRole('table')).toBeVisible();
   });
 
-  it('keeps full-source editing available as an explicit source mode', async () => {
+  it('keeps full-source editing out of the main toolbar and available from editor settings', async () => {
     render(<App />);
 
     fireEvent.click(screen.getByRole('button', { name: '编辑' }));
+    expect(screen.queryByRole('button', { name: '源码' })).not.toBeInTheDocument();
     expect(screen.queryByRole('textbox', { name: 'Markdown 源码' })).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: '源码' }));
+    fireEvent.click(screen.getByRole('button', { name: '编辑设置' }));
+    fireEvent.click(screen.getByRole('radio', { name: '源码模式' }));
+
     expect(screen.getByRole('textbox', { name: 'Markdown 源码' })).toBeVisible();
+  });
+
+  it('keeps active heading and paragraph editors visually close to preview typography', async () => {
+    render(<App />);
+
+    fireEvent.click(screen.getByRole('button', { name: '编辑' }));
+    fireEvent.click(screen.getByRole('heading', { name: 'MarkdownPreview' }));
+
+    expect(screen.getByText('#')).toHaveClass('heading-source-marker');
+    expect(screen.getByRole('textbox', { name: '编辑标题文本' })).toHaveClass('heading-text-editor', 'is-heading-level-1');
+
+    fireEvent.keyDown(screen.getByRole('textbox', { name: '编辑标题文本' }), { key: 'Escape' });
+    fireEvent.click(screen.getByText(/这是一个/));
+
+    expect(screen.getByRole('textbox', { name: '编辑段落块' })).toHaveClass('prose-block-editor');
   });
 
   it('auto-refreshes the current native document when the source file changes', async () => {

@@ -495,18 +495,51 @@ button {
 
 .search-popover {
   position: fixed;
-  z-index: 32;
-  top: 56px;
-  right: 18px;
+  z-index: 20;
+  top: 58px;
+  right: 28px;
   display: flex;
   align-items: center;
   gap: 7px;
-  border: 1px solid color-mix(in srgb, var(--border-subtle), transparent 30%);
-  border-radius: 999px;
-  padding: 7px;
-  background: color-mix(in srgb, var(--chrome-bg), transparent 4%);
+  border: 1px solid color-mix(in srgb, var(--border-subtle), transparent 22%);
+  border-radius: 18px;
+  padding: 8px;
+  background: color-mix(in srgb, var(--page-bg), transparent 4%);
   box-shadow: var(--shadow-soft);
-  backdrop-filter: blur(18px) saturate(1.12);
+  backdrop-filter: blur(14px) saturate(1.06);
+}
+
+.editor-settings-popover {
+  position: fixed;
+  z-index: 20;
+  top: 58px;
+  right: 92px;
+  display: grid;
+  gap: 10px;
+  min-width: 168px;
+  border: 1px solid color-mix(in srgb, var(--border-subtle), transparent 22%);
+  border-radius: 18px;
+  padding: 12px;
+  background: color-mix(in srgb, var(--page-bg), transparent 4%);
+  color: var(--text-secondary);
+  box-shadow: var(--shadow-soft);
+  backdrop-filter: blur(14px) saturate(1.06);
+}
+
+.settings-popover-title {
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.editor-settings-popover label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 620;
 }
 
 .search-popover input {
@@ -642,6 +675,70 @@ button {
   box-shadow:
     0 0 0 3px color-mix(in srgb, var(--accent), transparent 86%),
     inset 0 1px 0 color-mix(in srgb, #ffffff, transparent 78%);
+}
+
+.prose-block-editor {
+  min-height: 5.5rem;
+  padding: 0.35rem 0.1rem;
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+  font-family: Charter, 'Iowan Old Style', 'Palatino Linotype', 'PingFang SC', 'Songti SC', serif;
+  font-size: 1.02rem;
+  line-height: 1.86;
+}
+
+.prose-block-editor:focus {
+  border-color: transparent;
+  box-shadow: none;
+}
+
+.live-preview-heading-editor {
+  display: flex;
+  align-items: baseline;
+  gap: 0.42em;
+}
+
+.heading-source-marker {
+  color: color-mix(in srgb, var(--accent-strong), transparent 20%);
+  font-family: 'SF Mono', 'JetBrains Mono', ui-monospace, monospace;
+  font-weight: 760;
+  line-height: 1;
+  user-select: none;
+}
+
+.heading-text-editor {
+  width: 100%;
+  resize: none;
+  overflow: hidden;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--text-primary);
+  outline: none;
+  font-family: 'SF Pro Display', 'PingFang SC', 'Noto Sans CJK SC', -apple-system, BlinkMacSystemFont, sans-serif;
+  line-height: 1.12;
+}
+
+.heading-text-editor.is-heading-level-1,
+.live-preview-heading-editor.is-heading-level-1 .heading-source-marker {
+  font-size: clamp(2.35rem, 4.8vw, 4.25rem);
+  font-weight: 760;
+  letter-spacing: -0.055em;
+}
+
+.heading-text-editor.is-heading-level-2,
+.live-preview-heading-editor.is-heading-level-2 .heading-source-marker {
+  font-size: clamp(1.72rem, 3.2vw, 2.5rem);
+  font-weight: 730;
+  letter-spacing: -0.035em;
+}
+
+.heading-text-editor.is-heading-level-3,
+.live-preview-heading-editor.is-heading-level-3 .heading-source-marker {
+  font-size: 1.34rem;
+  font-weight: 720;
+  letter-spacing: -0.02em;
 }
 
 .live-preview-block.is-heading .live-preview-block-editor {
