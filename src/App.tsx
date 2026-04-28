@@ -1,12 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { MarkdownDocument } from './shared/types';
-import {
-  isTauriRuntime,
-  openDroppedMarkdownPath,
-  openMarkdownFile,
-  readBrowserMarkdownFile,
-} from './features/file/openMarkdownFile';
-import { chooseFirstMarkdownPath, isMarkdownFileName } from './features/file/markdownFileRules';
+import { isTauriRuntime, openMarkdownFile, readBrowserMarkdownFile } from './features/file/openMarkdownFile';
+import { isMarkdownFileName } from './features/file/markdownFileRules';
 import { MarkdownRenderer } from './features/markdown/MarkdownRenderer';
 import { sampleMarkdown } from './features/markdown/sampleMarkdown';
 import { extractToc } from './features/markdown/extractToc';
@@ -20,16 +15,6 @@ const sampleDocument: MarkdownDocument = {
   baseDir: null,
   content: sampleMarkdown,
   isSample: true,
-};
-
-type NativeDragDropPayload =
-  | { type: 'enter'; paths: string[] }
-  | { type: 'over' }
-  | { type: 'drop'; paths: string[] }
-  | { type: 'leave' };
-
-type NativeDragDropEvent = {
-  payload: NativeDragDropPayload;
 };
 
 function eventHasFiles(event: React.DragEvent<HTMLElement>) {
@@ -57,6 +42,7 @@ function ReaderApp() {
   const loadDocument = useCallback((nextDocument: MarkdownDocument) => {
     setDocument(nextDocument);
     setError(null);
+    setDropActive(false);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, []);
 
@@ -74,45 +60,38 @@ function ReaderApp() {
     if (!isTauriRuntime()) return;
 
     let disposed = false;
-    let unlisten: (() => void) | undefined;
+    const unlisteners: Array<() => void> = [];
 
-    async function subscribeToNativeDrops() {
-      const { getCurrentWebview } = await import('@tauri-apps/api/webview');
-      unlisten = await getCurrentWebview().onDragDropEvent(async (event: NativeDragDropEvent) => {
-        if (disposed) return;
+    async function subscribeToNativeFileEvents() {
+      const { listen } = await import('@tauri-apps/api/event');
 
-        if (event.payload.type === 'enter' || event.payload.type === 'over') {
-          setDropActive(true);
-          return;
-        }
+      unlisteners.push(
+        await listen<MarkdownDocument>('markdown-file-opened', (event) => {
+          if (!disposed) loadDocument(event.payload);
+        }),
+      );
 
-        if (event.payload.type === 'leave') {
-          setDropActive(false);
-          return;
-        }
-
-        if (event.payload.type === 'drop') {
-          setDropActive(false);
-          const markdownPath = chooseFirstMarkdownPath(event.payload.paths);
-          if (!markdownPath) {
-            setError('请拖入 .md、.markdown、.mdown 或 .mkd Markdown 文件');
-            return;
+      unlisteners.push(
+        await listen<string>('markdown-file-error', (event) => {
+          if (!disposed) {
+            setDropActive(false);
+            setError(event.payload);
           }
+        }),
+      );
 
-          try {
-            loadDocument(await openDroppedMarkdownPath(markdownPath));
-          } catch (error) {
-            showError(error);
-          }
-        }
-      });
+      unlisteners.push(
+        await listen<boolean>('markdown-drag-active', (event) => {
+          if (!disposed) setDropActive(event.payload);
+        }),
+      );
     }
 
-    subscribeToNativeDrops().catch(showError);
+    subscribeToNativeFileEvents().catch(showError);
 
     return () => {
       disposed = true;
-      unlisten?.();
+      unlisteners.forEach((unlisten) => unlisten());
     };
   }, [loadDocument, showError]);
 
@@ -170,7 +149,7 @@ function ReaderApp() {
             {theme === 'dark' ? '浅色' : '深色'}
           </button>
           <button type="button" className="primary-button" onClick={handleOpenFile}>
-            打开 Markdown
+            选择文件
           </button>
         </div>
       </header>
@@ -186,6 +165,22 @@ function ReaderApp() {
       ) : null}
 
       <main className="reader-layout">
+        {document.isSample ? (
+          <section className="welcome-panel" aria-label="打开 Markdown 文件">
+            <div>
+              <span className="eyebrow">开始阅读</span>
+              <h2>打开一个 Markdown 文件</h2>
+              <p>点击下面的按钮选择文件，也可以把 .md 文件直接拖到这个窗口。</p>
+            </div>
+            <div className="welcome-actions">
+              <button type="button" className="primary-button welcome-primary" onClick={handleOpenFile}>
+                选择 Markdown 文件
+              </button>
+              <span>支持 .md / .markdown / .mdown / .mkd，当前限制 10MB</span>
+            </div>
+          </section>
+        ) : null}
+
         <MarkdownRenderer content={document.content} baseDir={document.baseDir} theme={theme} />
         <Toc items={tocItems} activeId={activeId} visible={tocVisible} />
       </main>

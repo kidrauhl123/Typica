@@ -129,3 +129,73 @@ Browser 拖拽 fallback 也已用模拟 `File` + `DataTransfer` 验证：拖入 
 ### 下一步建议
 
 继续做 **Finder 双击 `.md` 打开 / 作为打开方式接收外部文件**，这是让 App 从“拖进去可用”进一步变成真正 macOS Markdown 阅读器的关键。
+
+## 2026-04-28 14:02 CST — 修复打开入口和原生拖拽反馈
+
+### 用户反馈
+
+用户自测发现两个直接影响可用性的问题：
+
+- 打开 App 后不知道应该在哪里打开 Markdown 文件。
+- 拖入 Markdown 文件没有明显反应。
+
+### 根因判断
+
+- 首屏虽然有顶部“打开 Markdown/选择文件”按钮，但它藏在低干扰工具栏里，对第一次使用的人不够明确。
+- 原生拖拽依赖前端 `getCurrentWebview().onDragDropEvent` 监听，真实 App 中反馈链路不够稳；即便拖拽失败，也缺少足够明显的错误提示。
+
+### 已修复
+
+- 首屏新增欢迎引导卡片，明确显示：
+  - “打开一个 Markdown 文件”
+  - “选择 Markdown 文件”主按钮
+  - “也可以把 .md 文件直接拖到这个窗口”说明
+  - 支持扩展名和 10MB 限制说明
+- 顶部操作按钮文案改为更短的“选择文件”，作为随时换文件的入口。
+- Tauri 原生拖拽改为 Rust 侧 `on_webview_event` 直接接收 WebView DragDrop 事件：
+  - `Enter`：向前端发 `markdown-drag-active`，显示覆盖层。
+  - `Drop`：Rust 侧选择第一个 Markdown 文件并直接读取，然后向前端发 `markdown-file-opened`。
+  - 非 Markdown 拖入：向前端发 `markdown-file-error`，显示错误提示。
+  - `Leave`：关闭拖拽覆盖层。
+- 保留浏览器/dev 环境 HTML5 拖拽 fallback，方便自动化验证。
+- 新增首屏可用性测试 `src/App.test.tsx`。
+- Rust 侧新增多文件拖入选择第一个 Markdown、无 Markdown 时返回空的测试。
+
+### 验证
+
+已通过：
+
+```text
+npm run check
+npm run test
+npm run build
+cargo test --manifest-path src-tauri/Cargo.toml
+cargo check --manifest-path src-tauri/Cargo.toml
+cargo clippy --manifest-path src-tauri/Cargo.toml -- -D warnings
+npm run tauri:build
+```
+
+测试结果：
+
+```text
+4 个前端测试文件通过
+11 个前端测试通过
+5 个 Rust 测试通过
+```
+
+Browser/dev 验证：
+
+- 初始首屏可见“打开一个 Markdown 文件”和“选择 Markdown 文件”。
+- 模拟拖拽进入时显示“松开以打开 Markdown”覆盖层。
+- 模拟拖入 `browser-drop-fixed.md` 后标题切换为 `Browser Drop Fixed`，无 console error。
+- 视觉检查确认首屏入口明显，同时仍保持低干扰 Typora-like 阅读器风格。
+
+### 下一步建议
+
+请重新打开最新构建的 App 再试：
+
+```bash
+open /Users/zuiyou/github/MarkdownPreview/src-tauri/target/release/bundle/macos/MarkdownPreview.app
+```
+
+如果这次真实 macOS 拖拽仍然异常，下一步优先接入运行时日志/调试面板，直接把 native drag event 是否到达、读取路径、错误原因显示出来。

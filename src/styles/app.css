@@ -134,6 +134,72 @@ button {
   padding-top: 1px;
 }
 
+.welcome-panel {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: min(860px, calc(100vw - 48px));
+  margin: 86px auto -34px;
+  border: 1px solid color-mix(in srgb, var(--accent), transparent 68%);
+  border-radius: 28px;
+  padding: 22px 24px;
+  background:
+    linear-gradient(135deg, color-mix(in srgb, var(--accent), transparent 92%), transparent),
+    color-mix(in srgb, var(--page-bg), transparent 7%);
+  box-shadow: var(--shadow-soft);
+  gap: 22px;
+}
+
+.welcome-panel .eyebrow {
+  display: inline-flex;
+  margin-bottom: 8px;
+  color: var(--accent-strong);
+  font-size: 11px;
+  font-weight: 720;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.welcome-panel h2 {
+  margin: 0 0 8px;
+  color: var(--text-primary);
+  font-size: clamp(22px, 3vw, 31px);
+  letter-spacing: -0.04em;
+}
+
+.welcome-panel p {
+  max-width: 520px;
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 14px;
+  line-height: 1.7;
+}
+
+.welcome-actions {
+  display: grid;
+  min-width: 220px;
+  justify-items: end;
+  gap: 10px;
+}
+
+.welcome-primary {
+  min-height: 42px;
+  padding-inline: 20px;
+  font-size: 14px;
+}
+
+.welcome-actions span {
+  max-width: 260px;
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 1.5;
+  text-align: right;
+}
+
+.app-shell.is-drop-active .reader-layout {
+  filter: saturate(0.9) blur(1px);
+}
+
 .toc-panel {
   position: fixed;
   z-index: 10;
@@ -286,6 +352,20 @@ button {
     min-height: 30px;
     padding: 0 10px;
     font-size: 12px;
+  }
+
+  .welcome-panel {
+    display: grid;
+    margin-top: 88px;
+    padding: 18px;
+  }
+
+  .welcome-actions {
+    justify-items: start;
+  }
+
+  .welcome-actions span {
+    text-align: left;
   }
 
   .toc-panel {
