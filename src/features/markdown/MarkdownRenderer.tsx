@@ -1,7 +1,12 @@
 import ReactMarkdown from 'react-markdown';
-import remarkGfm from 'remark-gfm';
 import rehypeSlug from 'rehype-slug';
 import { convertFileSrc } from '@tauri-apps/api/core';
+import { gfmStrikethrough } from 'micromark-extension-gfm-strikethrough';
+import { gfmTable } from 'micromark-extension-gfm-table';
+import { gfmTaskListItem } from 'micromark-extension-gfm-task-list-item';
+import { gfmStrikethroughFromMarkdown } from 'mdast-util-gfm-strikethrough';
+import { gfmTableFromMarkdown } from 'mdast-util-gfm-table';
+import { gfmTaskListItemFromMarkdown } from 'mdast-util-gfm-task-list-item';
 import type { ThemeName } from '../../shared/types';
 import { resolveMarkdownImageSrc } from './resolveAssetUrl';
 import { CodeBlock } from './CodeBlock';
@@ -16,11 +21,24 @@ function isExternalHref(href: string | undefined) {
   return Boolean(href && /^https?:\/\//i.test(href));
 }
 
+function remarkWebKitSafeGfm(this: any) {
+  const data = this.data();
+  const micromarkExtensions = data.micromarkExtensions || (data.micromarkExtensions = []);
+  const fromMarkdownExtensions = data.fromMarkdownExtensions || (data.fromMarkdownExtensions = []);
+
+  micromarkExtensions.push(gfmStrikethrough(), gfmTable(), gfmTaskListItem());
+  fromMarkdownExtensions.push(
+    gfmStrikethroughFromMarkdown(),
+    gfmTableFromMarkdown(),
+    gfmTaskListItemFromMarkdown(),
+  );
+}
+
 export function MarkdownRenderer({ content, baseDir, theme }: MarkdownRendererProps) {
   return (
     <article className="markdown-body">
       <ReactMarkdown
-        remarkPlugins={[remarkGfm]}
+        remarkPlugins={[remarkWebKitSafeGfm]}
         rehypePlugins={[rehypeSlug]}
         components={{
           a: ({ href, children, ...props }) => (

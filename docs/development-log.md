@@ -199,3 +199,101 @@ open /Users/zuiyou/github/MarkdownPreview/src-tauri/target/release/bundle/macos/
 ```
 
 如果这次真实 macOS 拖拽仍然异常，下一步优先接入运行时日志/调试面板，直接把 native drag event 是否到达、读取路径、错误原因显示出来。
+
+## 2026-04-28 14:55 CST — 修复 macOS 原生 App 首屏空白
+
+### 用户反馈
+
+用户打开打包后的 macOS App 后，窗口只有标题栏和浅色空白内容区，没有欢迎页、打开入口、拖拽提示或示例 Markdown。这个问题属于启动即不可用。
+
+### 排查过程
+
+- 先验证打包产物存在，但真实 native App 截图仍然空白。
+- 给 `index.html` 加入启动 fallback 和全局 `error` / `unhandledrejection` 诊断，避免未来再出现完全无提示白屏。
+- 修复 Tauri/Vite 基础加载配置：
+  - Vite 使用 `base: './'`，确保 packaged App 使用相对资源路径。
+  - Tauri `devUrl` 和 Vite dev server 对齐到 `http://127.0.0.1:5173`，减少 WKWebView/localhost 解析不确定性。
+  - main window 显式加载 `index.html`。
+- 通过 native 截图捕获到真实启动错误：
+
+```text
+SyntaxError: Invalid regular expression: invalid group specifier name
+```
+
+### 根因
+
+macOS 12.7.6 的 WKWebView/JavaScriptCore 对部分现代正则语法不兼容。当前前端 bundle 中有两类来源会触发这类语法：
+
+- Shiki JavaScript regex engine / TextMate grammar chunk。
+- `remark-gfm` 内部的 autolink literal 逻辑，产物中包含 lookbehind 正则。
+
+浏览器/Vite/Node 测试能通过，但真实 macOS WebView 启动时会抛 SyntaxError，导致 React UI 没有机会渲染，用户看到空白窗口。
+
+### 已修复
+
+- 暂时移除 Shiki 运行时高亮，代码块降级为稳定的 `<pre><code>` + 语言标签样式，优先保证 App 启动和阅读体验可用。
+- 移除 `remark-gfm`，改为只组合 WebKit-safe 的 GFM 子能力：
+  - strikethrough
+  - table
+  - task list item
+- 暂不启用 GFM autolink literal，避免旧 WKWebView 不支持的 lookbehind 正则。
+- 从依赖中移除 `remark-gfm` 和 `shiki`，新增明确依赖的 GFM 子包。
+- 新增回归测试：
+  - `CodeBlock.test.tsx`：防止启动路径重新引入 Shiki chunk。
+  - `MarkdownRenderer.compat.test.ts`：防止重新引入 `remark-gfm` / GFM autolink literal。
+  - `configSafety.test.ts` / `vite.config.test.ts`：保护 Tauri/Vite 启动配置。
+- 清理诊断阶段的手动 WebView 创建方案，恢复由 Tauri window config 创建主窗口。
+
+### 验证
+
+已通过：
+
+```text
+npm run check
+npm run test
+npm run build
+cargo +stable test --manifest-path src-tauri/Cargo.toml
+cargo +stable check --manifest-path src-tauri/Cargo.toml
+cargo +stable clippy --manifest-path src-tauri/Cargo.toml -- -D warnings
+npm run tauri:build
+```
+
+测试结果：
+
+```text
+8 个前端测试文件通过
+18 个前端测试通过
+5 个 Rust 测试通过
+```
+
+构建后扫描 `dist/assets/*.js`，确认不再包含这些已知风险 token：
+
+```text
+(?<
+(?<=
+(?<!
+shiki
+@shikijs
+gfm-autolink
+```
+
+真实 macOS App 截图验证通过：
+
+```text
+/Users/zuiyou/github/MarkdownPreview/src-tauri/target/release/bundle/macos/MarkdownPreview.app
+/tmp/markdownpreview-fixed-native-2.png
+```
+
+视觉检查确认：
+
+- 不再空白。
+- 没有启动错误。
+- 能看到 `Welcome.md`。
+- 能看到“打开一个 Markdown 文件”。
+- 能看到“选择 Markdown 文件”按钮。
+- 能看到拖拽提示。
+- 示例 Markdown 正文和右侧目录正常渲染。
+
+### 后续
+
+代码高亮会作为单独任务恢复，必须选择兼容 macOS WKWebView 的方案，不能再让高亮库影响 App 启动。下一步仍建议继续做 Finder 双击 `.md` 打开 / Open With 支持。

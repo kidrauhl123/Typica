@@ -4,12 +4,13 @@ import react from '@vitejs/plugin-react';
 const host = process.env.TAURI_DEV_HOST;
 
 export default defineConfig({
+  base: './',
   plugins: [react()],
   clearScreen: false,
   server: {
     port: 5173,
     strictPort: true,
-    host: host || false,
+    host: host || '127.0.0.1',
     hmr: host
       ? {
           protocol: 'ws',
