@@ -1402,3 +1402,56 @@ npm run tauri:build
 ### 下一步
 - 更接近 Obsidian 的 syntax hiding：非 active line 可进一步弱化/隐藏部分 marker，active line 保持可编辑源码感。
 - 继续补齐 task checkbox、strikethrough、image/link widget、列表缩进和表格 cell-level editing。
+
+## 2026-04-28 23:50 CST — CodeMirror active-line syntax soft hiding
+
+### 背景
+上一轮已经完成 inline Live Preview decoration：strong、emphasis、inline code、link text / URL 与 Markdown marker 均能被分别标记和样式化。这一轮继续向 Obsidian-like Live Preview 推进：当前行保持更强源码可编辑感，非当前行的 Markdown 标记进一步弱化，避免阅读时被语法噪音干扰。
+
+### 实现
+- 采用 TDD：先新增 `soft-hides Markdown syntax markers outside the active CodeMirror line`，并确认它因 heading marker 没有 `.cm-md-inactive-marker` 而失败。
+- 在 `MarkdownCodeMirrorEditor.tsx` 中根据 active line 为 syntax spans 添加状态类：
+  - 当前行 marker：`.cm-md-active-marker`；
+  - 非当前行 marker：`.cm-md-inactive-marker`；
+  - 当前行 link URL：`.cm-md-active-destination`；
+  - 非当前行 link URL：`.cm-md-inactive-destination`。
+- heading marker 与 inline marker 统一纳入 active/inactive 状态，不再只有 active line 行高亮。
+- CSS 中加入 soft hiding：非当前行 marker / URL 降低颜色权重与 opacity，但不使用 `display: none` 或 replacement widget，避免破坏 CodeMirror selection、光标定位、IME 和编辑稳定性。
+
+### 验证
+- RED：`npm run test -- src/App.test.tsx -t "soft-hides Markdown syntax markers"` 初次失败，原因符合预期：`.cm-md-heading-marker` 缺少 `.cm-md-inactive-marker`。
+- GREEN：实现后 targeted test 通过。
+- 前端完整验证通过：
+  ```bash
+  npm run check && npm run test && npm run build
+  ```
+  结果：16 个 test files 通过，48 个 tests 通过。
+- 兼容扫描通过：
+  ```text
+  bad_tokens= []
+  ```
+- 浏览器交互验证通过：
+  - 非当前行 heading marker / inline marker / URL 得到 inactive 类；
+  - 切回 inline 行后 marker / URL 得到 active 类；
+  - console 无 JS errors。
+- 视觉检查确认：
+  - 当前行 Markdown 标记比非当前行更明显；
+  - 非当前行 `# Heading` 的 `#` 明显弱化但不破坏排版；
+  - URL 与 Markdown 标记弱化但仍可读；
+  - 顶部工具栏稳定简洁。
+- Rust/Tauri 验证通过：
+  ```bash
+  cargo +stable fmt --manifest-path src-tauri/Cargo.toml
+  cargo +stable test --manifest-path src-tauri/Cargo.toml
+  cargo +stable check --manifest-path src-tauri/Cargo.toml
+  cargo +stable clippy --manifest-path src-tauri/Cargo.toml -- -D warnings
+  npm run tauri:build
+  ```
+- 打包产物：
+  ```text
+  /Users/zuiyou/github/MarkdownPreview/src-tauri/target/release/bundle/macos/MarkdownPreview.app
+  ```
+
+### 下一步
+- 继续补齐 task checkbox、strikethrough、image/link widget 等 inline/block widgets。
+- 表格仍应作为后续重点：从源码表格行编辑逐步走向 cell-level editing。

@@ -675,6 +675,17 @@ button {
 .markdown-codemirror-host .cm-md-active-marker,
 .markdown-codemirror-host .cm-md-active-line .cm-md-syntax-marker {
   color: color-mix(in srgb, var(--accent-strong), transparent 8%);
+  opacity: 1;
+}
+
+.markdown-codemirror-host .cm-md-inactive-marker {
+  color: color-mix(in srgb, var(--text-muted), transparent 58%);
+  opacity: 0.46;
+}
+
+.markdown-codemirror-host .cm-md-heading-marker.cm-md-inactive-marker {
+  color: color-mix(in srgb, var(--text-muted), transparent 64%);
+  opacity: 0.38;
 }
 
 .markdown-codemirror-host .cm-md-blockquote {
@@ -710,8 +721,15 @@ button {
   font-size: 0.92em;
 }
 
-.markdown-codemirror-host .cm-md-active-line .cm-md-inline-marker {
+.markdown-codemirror-host .cm-md-active-line .cm-md-inline-marker,
+.markdown-codemirror-host .cm-md-inline-marker.cm-md-active-marker {
   color: color-mix(in srgb, var(--accent-strong), transparent 18%);
+  opacity: 1;
+}
+
+.markdown-codemirror-host .cm-md-inline-marker.cm-md-inactive-marker {
+  color: color-mix(in srgb, var(--text-muted), transparent 66%);
+  opacity: 0.4;
 }
 
 .markdown-codemirror-host .cm-md-strong {
@@ -745,6 +763,16 @@ button {
   color: color-mix(in srgb, var(--text-muted), transparent 18%);
   font-family: 'SF Mono', 'JetBrains Mono', ui-monospace, monospace;
   font-size: 0.9em;
+}
+
+.markdown-codemirror-host .cm-md-link-destination.cm-md-inactive-destination {
+  color: color-mix(in srgb, var(--text-muted), transparent 62%);
+  opacity: 0.46;
+}
+
+.markdown-codemirror-host .cm-md-link-destination.cm-md-active-destination {
+  color: color-mix(in srgb, var(--text-muted), transparent 10%);
+  opacity: 1;
 }
 
 .error-toast,

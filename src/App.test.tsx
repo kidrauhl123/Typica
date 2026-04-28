@@ -331,6 +331,45 @@ describe('App welcome affordance', () => {
     await waitFor(() => expect(document.querySelector('.cm-md-active-line .cm-md-strong')).toHaveTextContent('bold text'));
   });
 
+  it('soft-hides Markdown syntax markers outside the active CodeMirror line', async () => {
+    render(<App />);
+
+    fireEvent.click(screen.getByRole('button', { name: '编辑' }));
+
+    const editorContent = await screen.findByRole('textbox', { name: 'Markdown 编辑器' });
+    const editorRoot = editorContent.closest('.cm-editor') as (HTMLElement & {
+      __markdownCodeMirrorView?: {
+        state: { doc: { length: number; line(number: number): { from: number; text: string } } };
+        dispatch(spec: { changes?: { from: number; to?: number; insert: string }; selection?: { anchor: number } }): void;
+      };
+    }) | null;
+    const view = editorRoot!.__markdownCodeMirrorView!;
+
+    view.dispatch({
+      changes: {
+        from: 0,
+        to: view.state.doc.length,
+        insert: '# Heading\nInline **bold text** with [a link](https://example.com).\nSecond paragraph',
+      },
+    });
+
+    const secondParagraph = view.state.doc.line(3);
+    view.dispatch({ selection: { anchor: secondParagraph.from } });
+
+    await waitFor(() => expect(document.querySelector('.cm-md-active-line')).toHaveTextContent('Second paragraph'));
+    expect(document.querySelector('.cm-md-heading-marker')).toHaveClass('cm-md-inactive-marker');
+    expect(document.querySelector('.cm-md-inline-marker')).toHaveClass('cm-md-inactive-marker');
+    expect(document.querySelector('.cm-md-link-destination')).toHaveClass('cm-md-inactive-destination');
+    expect(document.querySelector('.cm-md-active-line .cm-md-inline-marker')).toBeNull();
+
+    const inlineLine = view.state.doc.line(2);
+    view.dispatch({ selection: { anchor: inlineLine.from + inlineLine.text.indexOf('bold') } });
+
+    await waitFor(() => expect(document.querySelector('.cm-md-active-line .cm-md-inline-marker')).toHaveClass('cm-md-active-marker'));
+    expect(document.querySelector('.cm-md-active-line .cm-md-link-destination')).toHaveClass('cm-md-active-destination');
+    expect(document.querySelector('.cm-md-active-line .cm-md-link-destination')).not.toHaveClass('cm-md-inactive-destination');
+  });
+
   it('auto-refreshes the current native document when the source file changes', async () => {
     (window as Window & { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__ = {};
     window.__MARKDOWN_PREVIEW_REFRESH_INTERVAL_MS__ = 20;

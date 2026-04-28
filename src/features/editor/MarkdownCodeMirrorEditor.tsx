@@ -201,16 +201,23 @@ function buildLivePreviewDecorations(view: EditorView) {
           line.from + headingMarker.from,
           line.from + headingMarker.to,
           Decoration.mark({
-            class: `cm-md-syntax-marker cm-md-heading-marker${isActiveLine ? ' cm-md-active-marker' : ''}`,
+            class: `cm-md-syntax-marker cm-md-heading-marker ${isActiveLine ? 'cm-md-active-marker' : 'cm-md-inactive-marker'}`,
           }),
         );
       }
 
       for (const inlineRange of inlineMarkdownDecorations(line.text)) {
+        let className = inlineRange.className;
+        if (className.includes('cm-md-inline-marker')) {
+          className = `${className} ${isActiveLine ? 'cm-md-active-marker' : 'cm-md-inactive-marker'}`;
+        }
+        if (className.includes('cm-md-link-destination')) {
+          className = `${className} ${isActiveLine ? 'cm-md-active-destination' : 'cm-md-inactive-destination'}`;
+        }
         builder.add(
           line.from + inlineRange.from,
           line.from + inlineRange.to,
-          Decoration.mark({ class: inlineRange.className }),
+          Decoration.mark({ class: className }),
         );
       }
 
