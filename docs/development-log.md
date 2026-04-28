@@ -720,3 +720,97 @@ open -n -a /Users/zuiyou/github/MarkdownPreview/src-tauri/target/release/bundle/
 ### 下一步建议
 
 继续做 **文件变化自动刷新**：当当前打开的 Markdown 被外部编辑器修改时，MarkdownPreview 自动刷新内容，或至少给出“文件已更新，点击刷新”的轻提示。
+
+## 2026-04-28 17:21 CST — 当前文件自动刷新，并修复目录跳转被顶部栏遮挡
+
+### 目标
+
+提升日常阅读体验：
+
+- 当前 Markdown 在外部编辑器中保存后，MarkdownPreview 自动刷新内容；
+- 点击右侧目录跳转标题时，目标标题不要被固定顶部功能栏遮挡。
+
+### 已完成
+
+- 新增文件自动刷新链路：
+  - Rust 返回 Markdown 文档时增加 `modifiedAtMs`；
+  - 前端只对有真实本地路径的 native 文档启用轮询；
+  - 默认每 2 秒检查一次当前文件是否更新；
+  - 文件发生变化时自动重新读取并刷新正文；
+  - 自动刷新不再滚回文档顶部，避免打断阅读位置；
+  - 刷新成功后显示轻提示“文件已自动刷新”。
+- 新增 Rust command `refresh_markdown_file(path, known_modified_at_ms)`：
+  - 先 canonicalize；
+  - 复用 Markdown 扩展名、普通文件、10MB 限制等安全校验；
+  - 未变化时返回 `None`，变化后返回最新 `MarkdownDocument`。
+- 修复目录跳转遮挡：
+  - 在 `html` 上设置 `scroll-padding-top: var(--anchor-offset)`；
+  - 在 Markdown 标题上设置 `scroll-margin-top: var(--anchor-offset)`；
+  - 选择这种方式而不是滚动隐藏顶部栏：跳转位置更稳定，顶部栏仍保留可见入口，不会因隐藏/浮现造成阅读时的额外抖动。
+
+### 新增/调整测试
+
+- `src/App.test.tsx`：验证 native 文档会调用 `refresh_markdown_file` 并自动更新正文，显示“文件已自动刷新”。
+- `src/features/layout/anchorOffset.test.ts`：静态保护 `scroll-padding-top` / `scroll-margin-top`，防止目录跳转重新被顶部栏遮挡。
+- `fileAutoRefresh.test.ts`：静态保护 Rust 侧 `refresh_markdown_file` command 和安全读取链路。
+
+### 验证
+
+已通过：
+
+```text
+npm run check
+npm run test
+npm run build
+cargo +stable test --manifest-path src-tauri/Cargo.toml
+cargo +stable check --manifest-path src-tauri/Cargo.toml
+cargo +stable clippy --manifest-path src-tauri/Cargo.toml -- -D warnings
+npm run tauri:build
+```
+
+测试结果：
+
+```text
+15 个前端测试文件通过
+37 个前端测试通过
+7 个 Rust 测试通过
+```
+
+兼容性扫描：
+
+```text
+bad_tokens= []
+```
+
+确认打包 JS 中仍未出现旧 WKWebView 风险 token：
+
+```text
+(?<
+(?<=
+(?<!
+shiki
+@shikijs
+gfm-autolink
+```
+
+### 浏览器/真实 App 验证
+
+- 浏览器点击右侧目录“表格也不能廉价”后检查：
+  - 目标标题没有被顶部功能栏遮挡；
+  - `headingTop - topBarBottom` 为正；
+  - `scroll-padding-top` 和 `scroll-margin-top` 均为 `86px`。
+- 真实 macOS App 验证：
+  - 使用 Open With 打开 `/tmp/markdownpreview-auto-refresh-test.md`；
+  - 外部改写文件内容；
+  - 等待自动刷新后截图确认正文显示 `Auto Refresh After` 和 `The external editor changed this file.`；
+  - 顶部功能栏没有遮挡标题。
+
+截图路径：
+
+```text
+/tmp/markdownpreview-auto-refresh-after.png
+```
+
+### 下一步建议
+
+继续做 **当前文档搜索**：支持 Cmd+F / 搜索框，在当前 Markdown 中查找标题和正文，高亮匹配项并跳转上一个/下一个。

@@ -24,11 +24,13 @@ beforeEach(() => {
   vi.stubGlobal('IntersectionObserver', MockIntersectionObserver);
   vi.stubGlobal('scrollTo', vi.fn());
   Reflect.deleteProperty(window, '__TAURI_INTERNALS__');
+  Reflect.deleteProperty(window, '__MARKDOWN_PREVIEW_REFRESH_INTERVAL_MS__');
   invokeMock.mockReset();
   localStorage.clear();
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   cleanup();
 });
 
@@ -80,6 +82,7 @@ describe('App welcome affordance', () => {
           fileName: 'product-plan.md',
           baseDir: '/Users/zuiyou/notes',
           content: '# Product Plan\n\nReopened from recent files.',
+          modifiedAtMs: 1,
           isSample: false,
         });
       }
@@ -92,5 +95,45 @@ describe('App welcome affordance', () => {
     await waitFor(() => expect(invokeMock).toHaveBeenCalledWith('open_recent_markdown_file', { path: '/Users/zuiyou/notes/product-plan.md' }));
     expect(await screen.findByRole('heading', { name: 'Product Plan' })).toBeVisible();
     expect(screen.getByText('Reopened from recent files.')).toBeVisible();
+  });
+
+  it('auto-refreshes the current native document when the source file changes', async () => {
+    (window as Window & { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__ = {};
+    window.__MARKDOWN_PREVIEW_REFRESH_INTERVAL_MS__ = 20;
+    invokeMock.mockImplementation((command: string) => {
+      if (command === 'take_pending_opened_markdown_file') {
+        return Promise.resolve({
+          path: '/Users/zuiyou/notes/live.md',
+          fileName: 'live.md',
+          baseDir: '/Users/zuiyou/notes',
+          content: '# Live Draft\n\nBefore edit.',
+          modifiedAtMs: 100,
+          isSample: false,
+        });
+      }
+      if (command === 'refresh_markdown_file') {
+        return Promise.resolve({
+          path: '/Users/zuiyou/notes/live.md',
+          fileName: 'live.md',
+          baseDir: '/Users/zuiyou/notes',
+          content: '# Live Draft\n\nAfter external edit.',
+          modifiedAtMs: 200,
+          isSample: false,
+        });
+      }
+      return Promise.resolve(null);
+    });
+
+    render(<App />);
+    expect(await screen.findByText('Before edit.')).toBeVisible();
+
+    await waitFor(() =>
+      expect(invokeMock).toHaveBeenCalledWith('refresh_markdown_file', {
+        path: '/Users/zuiyou/notes/live.md',
+        knownModifiedAtMs: 100,
+      }),
+    );
+    expect(await screen.findByText('After external edit.')).toBeVisible();
+    expect(screen.getByText('文件已自动刷新')).toBeVisible();
   });
 });

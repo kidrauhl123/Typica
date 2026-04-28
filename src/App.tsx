@@ -5,6 +5,7 @@ import {
   openMarkdownFile,
   openRecentMarkdownFile,
   readBrowserMarkdownFile,
+  refreshMarkdownFile,
   takePendingOpenedMarkdownFile,
 } from './features/file/openMarkdownFile';
 import {
@@ -26,6 +27,7 @@ const sampleDocument: MarkdownDocument = {
   fileName: 'Welcome.md',
   baseDir: null,
   content: sampleMarkdown,
+  modifiedAtMs: null,
   isSample: true,
 };
 
@@ -35,6 +37,14 @@ function eventHasFiles(event: React.DragEvent<HTMLElement>) {
 
 function firstMarkdownFile(files: FileList) {
   return Array.from(files).find((file) => isMarkdownFileName(file.name)) ?? null;
+}
+
+const DEFAULT_AUTO_REFRESH_INTERVAL_MS = 2000;
+
+declare global {
+  interface Window {
+    __MARKDOWN_PREVIEW_REFRESH_INTERVAL_MS__?: number;
+  }
 }
 
 type IconName = 'toc' | 'moon' | 'sun' | 'folder';
@@ -82,6 +92,7 @@ function ReaderApp() {
   const [recentFiles, setRecentFiles] = useState<RecentMarkdownFile[]>(() => readRecentMarkdownFiles());
   const [tocVisible, setTocVisible] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [dropActive, setDropActive] = useState(false);
   const { theme, toggleTheme } = useTheme();
 
@@ -95,13 +106,29 @@ function ReaderApp() {
     setError(event instanceof Error ? event.message : String(event));
   }, []);
 
-  const loadDocument = useCallback((nextDocument: MarkdownDocument) => {
-    setDocument(nextDocument);
-    setRecentFiles(addRecentMarkdownFile(nextDocument));
-    setError(null);
-    setDropActive(false);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  }, []);
+  const loadDocument = useCallback(
+    (
+      nextDocument: MarkdownDocument,
+      options: { scrollToTop?: boolean; announceRefresh?: boolean } = {},
+    ) => {
+      setDocument(nextDocument);
+      setRecentFiles(addRecentMarkdownFile(nextDocument));
+      setError(null);
+      setDropActive(false);
+
+      if (options.announceRefresh) {
+        setStatusMessage('文件已自动刷新');
+        window.setTimeout(() => setStatusMessage(null), 1600);
+      } else {
+        setStatusMessage(null);
+      }
+
+      if (options.scrollToTop ?? true) {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+    },
+    [],
+  );
 
   async function handleOpenFile() {
     setError(null);
@@ -169,6 +196,31 @@ function ReaderApp() {
       unlisteners.forEach((unlisten) => unlisten());
     };
   }, [loadDocument, showError]);
+
+  useEffect(() => {
+    if (!isTauriRuntime() || document.isSample || !document.path) return;
+
+    let disposed = false;
+    const currentPath = document.path;
+    const intervalId = window.setInterval(async () => {
+      try {
+        const refreshedDocument = await refreshMarkdownFile(currentPath, document.modifiedAtMs);
+        if (!disposed && refreshedDocument) {
+          loadDocument(refreshedDocument, { scrollToTop: false, announceRefresh: true });
+        }
+      } catch (event) {
+        if (!disposed) {
+          const message = event instanceof Error ? event.message : String(event);
+          setError(`文件自动刷新失败：${message}`);
+        }
+      }
+    }, window.__MARKDOWN_PREVIEW_REFRESH_INTERVAL_MS__ ?? DEFAULT_AUTO_REFRESH_INTERVAL_MS);
+
+    return () => {
+      disposed = true;
+      window.clearInterval(intervalId);
+    };
+  }, [document.isSample, document.modifiedAtMs, document.path, loadDocument]);
 
   function handleBrowserDragOver(event: React.DragEvent<HTMLElement>) {
     if (!eventHasFiles(event)) return;
@@ -245,6 +297,11 @@ function ReaderApp() {
       </header>
 
       {error ? <div className="error-toast">{error}</div> : null}
+      {statusMessage ? (
+        <div className="status-toast" aria-live="polite">
+          {statusMessage}
+        </div>
+      ) : null}
       {dropActive ? (
         <div className="drop-overlay" aria-live="polite">
           <div className="drop-card">

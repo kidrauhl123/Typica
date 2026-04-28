@@ -16,6 +16,7 @@ export async function readBrowserMarkdownFile(file: File): Promise<MarkdownDocum
     fileName: file.name,
     baseDir: null,
     content,
+    modifiedAtMs: null,
     isSample: false,
   };
 }
@@ -62,6 +63,12 @@ export async function openRecentMarkdownFile(path: string): Promise<MarkdownDocu
   }
 
   return invoke<MarkdownDocument>('open_recent_markdown_file', { path });
+}
+
+export async function refreshMarkdownFile(path: string, knownModifiedAtMs: number | null | undefined): Promise<MarkdownDocument | null> {
+  if (!isTauriRuntime()) return null;
+
+  return invoke<MarkdownDocument | null>('refresh_markdown_file', { path, knownModifiedAtMs: knownModifiedAtMs ?? null });
 }
 
 export async function openDroppedMarkdownPath(path: string): Promise<MarkdownDocument> {

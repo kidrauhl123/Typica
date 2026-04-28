@@ -1,3 +1,7 @@
+:root {
+  --anchor-offset: 86px;
+}
+
 * {
   box-sizing: border-box;
 }
@@ -5,6 +9,7 @@
 html {
   min-height: 100%;
   scroll-behavior: smooth;
+  scroll-padding-top: var(--anchor-offset);
   background: var(--app-bg);
 }
 
@@ -440,20 +445,30 @@ button {
   line-height: 1.5;
 }
 
-.error-toast {
+.error-toast,
+.status-toast {
   position: fixed;
   z-index: 30;
   top: 68px;
   left: 50%;
   max-width: min(560px, calc(100vw - 32px));
   transform: translateX(-50%);
-  border: 1px solid color-mix(in srgb, #c0392b, transparent 35%);
   border-radius: 14px;
   padding: 10px 14px;
-  background: color-mix(in srgb, #c0392b, var(--page-bg) 88%);
   color: var(--text-primary);
   box-shadow: var(--shadow-soft);
   font-size: 13px;
+}
+
+.error-toast {
+  border: 1px solid color-mix(in srgb, #c0392b, transparent 35%);
+  background: color-mix(in srgb, #c0392b, var(--page-bg) 88%);
+}
+
+.status-toast {
+  border: 1px solid color-mix(in srgb, var(--accent), transparent 55%);
+  background: color-mix(in srgb, var(--accent), var(--page-bg) 90%);
+  color: var(--text-secondary);
 }
 
 .drop-overlay {

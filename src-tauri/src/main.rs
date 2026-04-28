@@ -3,6 +3,7 @@ use std::{
     fs,
     path::{Path, PathBuf},
     sync::Mutex,
+    time::UNIX_EPOCH,
 };
 use tauri::{DragDropEvent, Emitter, Manager, RunEvent, Url, WebviewEvent};
 use tauri_plugin_dialog::DialogExt;
@@ -16,6 +17,7 @@ struct MarkdownDocument {
     file_name: String,
     base_dir: String,
     content: String,
+    modified_at_ms: Option<u64>,
     is_sample: bool,
 }
 
@@ -50,6 +52,24 @@ async fn open_dropped_markdown_file(path: String) -> Result<MarkdownDocument, St
 #[tauri::command]
 async fn open_recent_markdown_file(path: String) -> Result<MarkdownDocument, String> {
     read_selected_markdown_file(PathBuf::from(path))
+}
+
+#[tauri::command]
+async fn refresh_markdown_file(
+    path: String,
+    known_modified_at_ms: Option<u64>,
+) -> Result<Option<MarkdownDocument>, String> {
+    let canonical_path = PathBuf::from(path)
+        .canonicalize()
+        .map_err(|error| format!("无法访问当前文件：{error}"))?;
+    let metadata = validated_markdown_metadata(&canonical_path)?;
+    let modified_at_ms = metadata_modified_at_ms(&metadata);
+
+    if modified_at_ms.is_some() && modified_at_ms == known_modified_at_ms {
+        return Ok(None);
+    }
+
+    read_selected_markdown_file(canonical_path).map(Some)
 }
 
 #[tauri::command]
@@ -136,17 +156,21 @@ fn handle_opened_urls(app: &tauri::AppHandle, urls: &[Url]) {
     }
 }
 
-fn read_selected_markdown_file(path_buf: PathBuf) -> Result<MarkdownDocument, String> {
-    let canonical_path = path_buf
-        .canonicalize()
-        .map_err(|error| format!("无法访问所选文件：{error}"))?;
+fn metadata_modified_at_ms(metadata: &fs::Metadata) -> Option<u64> {
+    metadata
+        .modified()
+        .ok()
+        .and_then(|modified| modified.duration_since(UNIX_EPOCH).ok())
+        .map(|duration| duration.as_millis().min(u128::from(u64::MAX)) as u64)
+}
 
-    if !is_markdown_path(&canonical_path) {
+fn validated_markdown_metadata(canonical_path: &Path) -> Result<fs::Metadata, String> {
+    if !is_markdown_path(canonical_path) {
         return Err("请选择 Markdown 文件（.md、.markdown、.mdown 或 .mkd）".to_string());
     }
 
     let metadata =
-        fs::metadata(&canonical_path).map_err(|error| format!("读取文件信息失败：{error}"))?;
+        fs::metadata(canonical_path).map_err(|error| format!("读取文件信息失败：{error}"))?;
 
     if !metadata.is_file() {
         return Err("请选择一个 Markdown 文件，而不是文件夹".to_string());
@@ -155,6 +179,17 @@ fn read_selected_markdown_file(path_buf: PathBuf) -> Result<MarkdownDocument, St
     if metadata.len() > MAX_MARKDOWN_BYTES {
         return Err("文件过大：当前版本最多打开 10 MB 的 Markdown 文件".to_string());
     }
+
+    Ok(metadata)
+}
+
+fn read_selected_markdown_file(path_buf: PathBuf) -> Result<MarkdownDocument, String> {
+    let canonical_path = path_buf
+        .canonicalize()
+        .map_err(|error| format!("无法访问所选文件：{error}"))?;
+
+    let metadata = validated_markdown_metadata(&canonical_path)?;
+    let modified_at_ms = metadata_modified_at_ms(&metadata);
 
     let content =
         fs::read_to_string(&canonical_path).map_err(|error| format!("读取文件失败：{error}"))?;
@@ -174,6 +209,7 @@ fn read_selected_markdown_file(path_buf: PathBuf) -> Result<MarkdownDocument, St
         file_name,
         base_dir,
         content,
+        modified_at_ms,
         is_sample: false,
     })
 }
@@ -219,6 +255,7 @@ pub fn run() {
             open_markdown_file,
             open_dropped_markdown_file,
             open_recent_markdown_file,
+            refresh_markdown_file,
             take_pending_opened_markdown_file
         ])
         .build(tauri::generate_context!())

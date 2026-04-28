@@ -3,6 +3,7 @@ export type MarkdownDocument = {
   fileName: string;
   baseDir: string | null;
   content: string;
+  modifiedAtMs?: number | null;
   isSample: boolean;
 };
 
