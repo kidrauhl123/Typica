@@ -1,15 +1,30 @@
 import { invoke } from '@tauri-apps/api/core';
 import type { MarkdownDocument } from '../../shared/types';
+import { getMarkdownFileValidationError, isMarkdownFileName } from './markdownFileRules';
 
-function isTauriRuntime() {
+export function isTauriRuntime() {
   return typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
 }
 
+export async function readBrowserMarkdownFile(file: File): Promise<MarkdownDocument> {
+  const validationError = getMarkdownFileValidationError(file);
+  if (validationError) throw new Error(validationError);
+
+  const content = await file.text();
+  return {
+    path: null,
+    fileName: file.name,
+    baseDir: null,
+    content,
+    isSample: false,
+  };
+}
+
 function openBrowserMarkdownFile(): Promise<MarkdownDocument | null> {
-  return new Promise((resolve) => {
+  return new Promise((resolve, reject) => {
     const input = document.createElement('input');
     input.type = 'file';
-    input.accept = '.md,.markdown,.mdown,text/markdown,text/plain';
+    input.accept = '.md,.markdown,.mdown,.mkd,text/markdown,text/plain';
     input.style.display = 'none';
 
     input.addEventListener('change', async () => {
@@ -17,14 +32,11 @@ function openBrowserMarkdownFile(): Promise<MarkdownDocument | null> {
       input.remove();
       if (!file) return resolve(null);
 
-      const content = await file.text();
-      resolve({
-        path: null,
-        fileName: file.name,
-        baseDir: null,
-        content,
-        isSample: false,
-      });
+      try {
+        resolve(await readBrowserMarkdownFile(file));
+      } catch (error) {
+        reject(error);
+      }
     });
 
     document.body.appendChild(input);
@@ -36,4 +48,12 @@ export async function openMarkdownFile(): Promise<MarkdownDocument | null> {
   if (!isTauriRuntime()) return openBrowserMarkdownFile();
 
   return invoke<MarkdownDocument | null>('open_markdown_file');
+}
+
+export async function openDroppedMarkdownPath(path: string): Promise<MarkdownDocument> {
+  if (!isMarkdownFileName(path)) {
+    throw new Error('请拖入 .md、.markdown、.mdown 或 .mkd Markdown 文件');
+  }
+
+  return invoke<MarkdownDocument>('open_dropped_markdown_file', { path });
 }
