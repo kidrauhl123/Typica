@@ -1259,3 +1259,28 @@ bad_tokens= []
 
 ### 下一步
 先做 Phase 1：引入 CodeMirror 6 连续编辑器，确保 Enter、方向键、连续换行、Cmd+S 保存都自然可用；之后再做标题/正文视觉与阅读模式对齐。
+
+## 2026-04-28 21:29 CST — 编辑模式迁移到 CodeMirror 6 连续编辑器
+
+### 背景
+用户确认按 CodeMirror 6 迁移方案推进。当前 block textarea 原型在方向键、连续换行、跨块光标移动和标题编辑态/预览态一致性上已经暴露架构问题，继续 patch 会不断制造新边角问题。
+
+### 本轮完成
+- 安装 CodeMirror 6 最小编辑器依赖：`@codemirror/state`、`@codemirror/view`、`@codemirror/commands`、`@codemirror/lang-markdown`、`@lezer/markdown`。
+- 新增 `src/features/editor/MarkdownCodeMirrorEditor.tsx`，编辑模式改为单一连续 CodeMirror Markdown 文档，而不是每个 block 替换成独立 textarea。
+- 保留现有阅读模式 MarkdownRenderer、读写切换图标、dirty 状态和 Rust 安全保存链路。
+- 给 CodeMirror 行添加第一版 Live Preview 风格装饰：H1/H2/H3 行接近阅读模式标题字号，普通行使用 prose 字体和行高。
+- UI 测试改为断言编辑模式只有一个 `.cm-editor`，没有 `.live-preview-block` / 块级 textarea，且通过 CodeMirror dispatch 修改内容后 `Cmd+S` 保存完整 draft。
+
+### 验证
+- `npm run check && npm run test && npm run build` 通过。
+- macOS 12 WKWebView 兼容扫描通过：`bad_tokens= []`。
+- `cargo +stable fmt/test/check/clippy -D warnings` 通过。
+- `npm run tauri:build` 通过，生成最新 `.app` bundle。
+- 浏览器视觉/交互验证：编辑模式为连续 CodeMirror editor；标题行大标题样式生效；在标题后 Enter、ArrowDown、再次 Enter 能更新同一文档，dirty 状态出现；控制台无 JS error。
+- 当前环境的 `screencapture` 对原生窗口返回 `could not create image from display ...`，但系统日志显示打包 app WebKit 主 frame 完成加载；后续如需截图级 native 视觉确认，需要在有可截图显示权限的会话重跑。
+
+### 下一步
+- 继续基于 CodeMirror decorations 做更接近 Obsidian 的 active-line 语法显示/非 active-line 语法弱化。
+- 逐步移除旧 `features/live-preview` block textarea 原型，避免未来误用。
+- 后续再做表格 cell-level editing，不再用 textarea 块编辑假装 WYSIWYG。

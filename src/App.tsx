@@ -18,7 +18,7 @@ import {
 } from './features/file/recentMarkdownFiles';
 import { isMarkdownFileName } from './features/file/markdownFileRules';
 import { MarkdownRenderer } from './features/markdown/MarkdownRenderer';
-import { LivePreviewEditor } from './features/live-preview/LivePreviewEditor';
+import { MarkdownCodeMirrorEditor } from './features/editor/MarkdownCodeMirrorEditor';
 import { sampleMarkdown } from './features/markdown/sampleMarkdown';
 import { extractToc } from './features/markdown/extractToc';
 import { ThemeProvider, useTheme } from './features/theme/ThemeProvider';
@@ -629,11 +629,8 @@ function ReaderApp() {
         ) : (
           <>
             {mode === 'edit' ? (
-              <LivePreviewEditor
+              <MarkdownCodeMirrorEditor
                 content={draftContent}
-                baseDir={document.baseDir}
-                theme={theme}
-                articleRef={articleRef}
                 onChange={(nextContent) => {
                   setDraftContent(nextContent);
                   setIsDirty(nextContent !== document.content);

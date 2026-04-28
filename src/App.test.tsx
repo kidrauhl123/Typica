@@ -136,7 +136,7 @@ describe('App welcome affordance', () => {
     expect(screen.getByRole('banner')).toHaveClass('is-hidden');
   });
 
-  it('uses Obsidian-like live preview editing by default and saves edited blocks with Cmd+S', async () => {
+  it('uses one continuous CodeMirror editor in edit mode and saves the full draft with Cmd+S', async () => {
     (window as Window & { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__ = {};
     invokeMock.mockImplementation((command: string, args?: Record<string, unknown>) => {
       if (command === 'take_pending_opened_markdown_file') {
@@ -167,28 +167,36 @@ describe('App welcome affordance', () => {
 
     fireEvent.click(screen.getByRole('button', { name: '编辑' }));
 
-    expect(screen.getByRole('table')).toBeVisible();
+    const editorContent = await screen.findByRole('textbox', { name: 'Markdown 编辑器' });
+    expect(document.querySelectorAll('.cm-editor')).toHaveLength(1);
+    expect(document.querySelectorAll('.live-preview-block')).toHaveLength(0);
+    expect(document.querySelector('.cm-md-heading-1')).toHaveTextContent('# Editable');
+    expect(screen.queryByRole('textbox', { name: /编辑.*块/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('textbox', { name: 'Markdown 源码' })).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByText('Before save.'));
-    const blockEditor = screen.getByRole('textbox', { name: /编辑段落块/ });
-    expect(blockEditor).toHaveValue('Before save.');
-    fireEvent.change(blockEditor, { target: { value: 'After **live** save.' } });
+    const editorRoot = editorContent.closest('.cm-editor') as (HTMLElement & {
+      __markdownCodeMirrorView?: {
+        state: { doc: { length: number; toString(): string } };
+        dispatch(spec: { changes: { from: number; insert: string } }): void;
+      };
+    }) | null;
+    expect(editorRoot?.__markdownCodeMirrorView).toBeDefined();
+    const view = editorRoot!.__markdownCodeMirrorView!;
+    view.dispatch({ changes: { from: view.state.doc.length, insert: '\nAdded from CodeMirror.' } });
 
-    expect(screen.getByText('未保存')).toBeVisible();
+    await waitFor(() => expect(screen.getByText('未保存')).toBeVisible());
 
     fireEvent.keyDown(window, { key: 's', metaKey: true });
 
     await waitFor(() =>
       expect(invokeMock).toHaveBeenCalledWith('save_markdown_file', {
         path: '/Users/zuiyou/notes/editable.md',
-        content: '# Editable\n\nAfter **live** save.\n\n| Feature | Status |\n| --- | --- |\n| Live Preview | Rendered |',
+        content: '# Editable\n\nBefore save.\n\n| Feature | Status |\n| --- | --- |\n| Live Preview | Rendered |\nAdded from CodeMirror.',
       }),
     );
     expect(await screen.findByText('已保存')).toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: '阅读' }));
-    expect(await screen.findByText('After', { exact: false })).toBeVisible();
-    expect(screen.getByText('live')).toBeVisible();
+    expect(await screen.findByText('Added from CodeMirror.')).toBeVisible();
     expect(screen.getByRole('table')).toBeVisible();
   });
 
@@ -213,25 +221,31 @@ describe('App welcome affordance', () => {
     expect(screen.queryByRole('textbox', { name: 'Markdown 源码' })).not.toBeInTheDocument();
   });
 
-  it('keeps active heading and paragraph editors visually close to preview typography and lets Enter create a visible new line', async () => {
+  it('uses CodeMirror for fluid heading-to-body editing instead of block textareas', async () => {
     render(<App />);
 
     fireEvent.click(screen.getByRole('button', { name: '编辑' }));
-    fireEvent.click(screen.getByRole('heading', { name: 'MarkdownPreview' }));
 
-    expect(screen.getByText('#')).toHaveClass('heading-source-marker');
-    const headingEditor = screen.getByRole('textbox', { name: '编辑标题文本' });
-    expect(headingEditor).toHaveClass('heading-text-editor', 'is-heading-level-1');
-    fireEvent.keyDown(headingEditor, { key: 'Enter' });
-    expect((headingEditor as HTMLTextAreaElement).value.endsWith('\n')).toBe(true);
+    const editorContent = await screen.findByRole('textbox', { name: 'Markdown 编辑器' });
+    expect(editorContent).toHaveClass('cm-content');
+    expect(document.querySelectorAll('.cm-editor')).toHaveLength(1);
+    expect(document.querySelectorAll('.live-preview-block')).toHaveLength(0);
+    expect(document.querySelector('.cm-md-heading-1')).toHaveTextContent('# MarkdownPreview');
+    expect(screen.queryByRole('textbox', { name: '编辑标题文本' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('textbox', { name: '编辑段落块' })).not.toBeInTheDocument();
 
-    fireEvent.keyDown(headingEditor, { key: 'Escape' });
-    fireEvent.click(screen.getByText(/这是一个/));
+    const editorRoot = editorContent.closest('.cm-editor') as (HTMLElement & {
+      __markdownCodeMirrorView?: {
+        state: { doc: { length: number; toString(): string } };
+        dispatch(spec: { changes: { from: number; insert: string } }): void;
+      };
+    }) | null;
+    expect(editorRoot?.__markdownCodeMirrorView).toBeDefined();
+    const view = editorRoot!.__markdownCodeMirrorView!;
+    view.dispatch({ changes: { from: 0, insert: 'Inserted line\n' } });
 
-    const paragraphEditor = screen.getByRole('textbox', { name: '编辑段落块' });
-    expect(paragraphEditor).toHaveClass('prose-block-editor');
-    fireEvent.keyDown(paragraphEditor, { key: 'Enter' });
-    expect((paragraphEditor as HTMLTextAreaElement).value.endsWith('\n')).toBe(true);
+    expect(view.state.doc.toString().startsWith('Inserted line\n# MarkdownPreview')).toBe(true);
+    await waitFor(() => expect(screen.getByText('未保存')).toBeVisible());
   });
 
   it('auto-refreshes the current native document when the source file changes', async () => {

@@ -582,6 +582,89 @@ button {
   border-color: color-mix(in srgb, var(--accent), transparent 46%);
 }
 
+.codemirror-editor-panel {
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--border-subtle), transparent 24%);
+  border-radius: 22px;
+  background: color-mix(in srgb, var(--page-bg), transparent 6%);
+  box-shadow: var(--shadow-soft);
+}
+
+.markdown-codemirror-host {
+  min-height: calc(100vh - 170px);
+}
+
+.markdown-codemirror-host .cm-editor {
+  min-height: calc(100vh - 170px);
+  background: transparent;
+  color: var(--text-primary);
+  font-family: Charter, 'Iowan Old Style', 'Palatino Linotype', 'PingFang SC', 'Songti SC', serif;
+  font-size: 1.02rem;
+  line-height: 1.86;
+  outline: none;
+}
+
+.markdown-codemirror-host .cm-scroller {
+  min-height: calc(100vh - 170px);
+  padding: 26px 28px;
+  overflow: auto;
+  font-family: inherit;
+}
+
+.markdown-codemirror-host .cm-content {
+  padding: 0;
+  caret-color: var(--accent-strong);
+}
+
+.markdown-codemirror-host .cm-line {
+  padding: 0;
+}
+
+.markdown-codemirror-host .cm-focused {
+  outline: none;
+}
+
+.markdown-codemirror-host .cm-selectionBackground,
+.markdown-codemirror-host .cm-content ::selection {
+  background: color-mix(in srgb, var(--accent), transparent 76%);
+}
+
+.markdown-codemirror-host .cm-md-heading-1 {
+  margin: 0.28em 0 0.58em;
+  font-family: 'SF Pro Display', 'PingFang SC', 'Noto Sans CJK SC', -apple-system, BlinkMacSystemFont, sans-serif;
+  font-size: clamp(2.35rem, 4.8vw, 4.25rem);
+  font-weight: 760;
+  letter-spacing: -0.055em;
+  line-height: 1.1;
+}
+
+.markdown-codemirror-host .cm-md-heading-2 {
+  margin: 1.1em 0 0.42em;
+  font-family: 'SF Pro Display', 'PingFang SC', 'Noto Sans CJK SC', -apple-system, BlinkMacSystemFont, sans-serif;
+  font-size: clamp(1.72rem, 3.2vw, 2.5rem);
+  font-weight: 730;
+  letter-spacing: -0.035em;
+  line-height: 1.16;
+}
+
+.markdown-codemirror-host .cm-md-heading-3,
+.markdown-codemirror-host .cm-md-heading-4,
+.markdown-codemirror-host .cm-md-heading-5,
+.markdown-codemirror-host .cm-md-heading-6 {
+  margin: 1em 0 0.35em;
+  font-family: 'SF Pro Display', 'PingFang SC', 'Noto Sans CJK SC', -apple-system, BlinkMacSystemFont, sans-serif;
+  font-weight: 720;
+  line-height: 1.24;
+}
+
+.markdown-codemirror-host .cm-md-heading-3 {
+  font-size: 1.34rem;
+}
+
+.markdown-codemirror-host .cm-md-paragraph {
+  line-height: 1.86;
+}
+
 .live-preview-editor {
   grid-column: 1;
 }
