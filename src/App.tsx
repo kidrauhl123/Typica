@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode, type SVGProps } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type SVGProps } from 'react';
 import type { MarkdownDocument } from './shared/types';
 import {
   isTauriRuntime,
@@ -94,6 +94,8 @@ function ReaderApp() {
   const [error, setError] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [dropActive, setDropActive] = useState(false);
+  const [topChromeHidden, setTopChromeHidden] = useState(false);
+  const tocJumpHideUntilRef = useRef(0);
   const { theme, toggleTheme } = useTheme();
 
   const tocItems = useMemo(() => extractToc(document.content), [document.content]);
@@ -154,6 +156,43 @@ function ReaderApp() {
   function handleRemoveRecentFile(recentFile: RecentMarkdownFile) {
     setRecentFiles(removeRecentMarkdownFile(recentFile.path));
   }
+
+  const handleTocNavigate = useCallback(() => {
+    tocJumpHideUntilRef.current = Date.now() + 900;
+    setTopChromeHidden(true);
+  }, []);
+
+  useEffect(() => {
+    let previousY = window.scrollY;
+
+    function handleScroll() {
+      const nextY = window.scrollY;
+      const delta = nextY - previousY;
+      previousY = nextY;
+
+      if (Date.now() < tocJumpHideUntilRef.current) {
+        setTopChromeHidden(true);
+        return;
+      }
+
+      if (nextY <= 12) {
+        setTopChromeHidden(false);
+        return;
+      }
+
+      if (delta > 8) {
+        setTopChromeHidden(true);
+        return;
+      }
+
+      if (delta < -8) {
+        setTopChromeHidden(false);
+      }
+    }
+
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    return () => window.removeEventListener('scroll', handleScroll);
+  }, []);
 
   useEffect(() => {
     if (!isTauriRuntime()) return;
@@ -260,7 +299,7 @@ function ReaderApp() {
       onDragLeave={handleBrowserDragLeave}
       onDrop={handleBrowserDrop}
     >
-      <header className="top-bar">
+      <header className={topChromeHidden ? 'top-bar is-hidden' : 'top-bar'} onFocusCapture={() => setTopChromeHidden(false)}>
         <div className="brand-block">
           <span className="brand-mark">M</span>
           <div>
@@ -357,7 +396,7 @@ function ReaderApp() {
         ) : null}
 
         <MarkdownRenderer content={document.content} baseDir={document.baseDir} theme={theme} />
-        <Toc items={tocItems} activeId={activeId} visible={tocVisible} />
+        <Toc items={tocItems} activeId={activeId} visible={tocVisible} onNavigate={handleTocNavigate} />
       </main>
     </div>
   );

@@ -4,9 +4,10 @@ import { describe, expect, it } from 'vitest';
 const appCss = readFileSync('src/styles/app.css', 'utf8');
 const markdownCss = readFileSync('src/styles/markdown.css', 'utf8');
 
-describe('heading anchor offset', () => {
-  it('keeps TOC anchor jumps below the fixed top bar', () => {
-    expect(appCss).toMatch(/html\s*\{[^}]*scroll-padding-top:\s*var\(--anchor-offset\)/s);
-    expect(markdownCss).toMatch(/\.markdown-body\s+:is\(h1, h2, h3, h4, h5, h6\)\s*\{[^}]*scroll-margin-top:\s*var\(--anchor-offset\)/s);
+describe('top chrome and heading anchors', () => {
+  it('lets TOC jumps place headings at the viewport top while the top bar can hide', () => {
+    expect(appCss).toMatch(/\.top-bar\.is-hidden\s*\{[^}]*transform:\s*translateY\(/s);
+    expect(appCss).not.toMatch(/scroll-padding-top:\s*var\(--anchor-offset\)/);
+    expect(markdownCss).not.toMatch(/scroll-margin-top:\s*var\(--anchor-offset\)/);
   });
 });

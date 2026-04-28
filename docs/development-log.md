@@ -814,3 +814,82 @@ gfm-autolink
 ### 下一步建议
 
 继续做 **当前文档搜索**：支持 Cmd+F / 搜索框，在当前 Markdown 中查找标题和正文，高亮匹配项并跳转上一个/下一个。
+
+## 2026-04-28 17:56 CST — 目录跳转改为顶部栏滚动隐藏方案
+
+### 背景
+
+前一版用 `scroll-padding-top` / `scroll-margin-top` 给目录跳转留出顶部栏间距。实际体验里，标题跳转后没有贴到视口顶部，不符合“跳转到该标题位置”的直觉。
+
+本轮调整为用户更倾向的 **隐藏顶部栏方案**：标题可以自然贴近视口顶部，顶部功能栏在需要时再出现。
+
+### 已完成
+
+- 顶部功能栏支持按滚动方向自动隐藏/显示：
+  - 向下滚动时隐藏到窗口上方；
+  - 向上滚动或回到顶部时重新显示；
+  - 键盘 focus 到顶部栏时保持可见。
+- 点击右侧目录条目时，先隐藏顶部功能栏，再执行标题跳转。
+- 目录跳转不再依赖大号锚点偏移：
+  - 移除 `html { scroll-padding-top: var(--anchor-offset) }`；
+  - 移除 Markdown 标题上的 `scroll-margin-top: var(--anchor-offset)`。
+- `Toc` 组件新增 `onNavigate` 回调，目录点击时由 App 控制顶部栏隐藏。
+- 保留 macOS 系统标题栏/红黄绿窗口按钮不动；Obsidian 式 titlebar overlay 暂不做，避免一次性引入原生窗口 chrome 改造风险。
+
+### 新增/调整测试
+
+- `src/App.test.tsx`：新增顶部栏下滑隐藏、上滑显示测试。
+- `src/App.test.tsx`：新增点击目录前隐藏顶部栏测试。
+- `src/features/layout/anchorOffset.test.ts`：改为保护“顶部栏可隐藏 + 不再用锚点偏移”的新交互。
+
+### 验证
+
+已通过：
+
+```text
+npm run check
+npm run test
+npm run build
+cargo +stable test --manifest-path src-tauri/Cargo.toml
+cargo +stable check --manifest-path src-tauri/Cargo.toml
+cargo +stable clippy --manifest-path src-tauri/Cargo.toml -- -D warnings
+npm run tauri:build
+```
+
+测试结果：
+
+```text
+15 个前端测试文件通过
+39 个前端测试通过
+7 个 Rust 测试通过
+```
+
+兼容性扫描：
+
+```text
+bad_tokens= []
+```
+
+### 浏览器/真实 App 验证
+
+- 浏览器验证：
+  - 向下滚动后 `.top-bar` 变为 `top-bar is-hidden`；
+  - 向上滚动后 `.top-bar` 恢复可见；
+  - 点击目录“表格也不能廉价”后，顶部栏隐藏，标题位于视口顶部附近；
+  - 检查值：`topBarBottom: -8`、`headingTop: -0.140625`。
+- 真实 macOS App 验证：
+  - App 正常启动，不空白；
+  - 向下滚动后，应用内部顶部工具栏隐藏到上方；
+  - 正文没有被顶部工具栏遮挡；
+  - 右侧目录布局正常。
+
+截图路径：
+
+```text
+/tmp/markdownpreview-hidden-topbar-native.png
+/tmp/markdownpreview-topbar-hidden-after-scroll-native.png
+```
+
+### 下一步建议
+
+继续做 **当前文档搜索**：支持 Cmd+F / 搜索框，在当前 Markdown 中查找标题和正文，高亮匹配项并跳转上一个/下一个。搜索跳转也应复用“先隐藏顶部栏，再跳转到目标”的规则。

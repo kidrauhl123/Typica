@@ -50,6 +50,28 @@ describe('App welcome affordance', () => {
     expect(screen.getByRole('button', { name: '选择文件' })).toBeVisible();
   });
 
+  it('hides the top chrome while scrolling down and reveals it when scrolling up', () => {
+    render(<App />);
+    const topBar = screen.getByRole('banner');
+
+    Object.defineProperty(window, 'scrollY', { value: 180, writable: true, configurable: true });
+    fireEvent.scroll(window);
+    expect(topBar).toHaveClass('is-hidden');
+
+    Object.defineProperty(window, 'scrollY', { value: 96, writable: true, configurable: true });
+    fireEvent.scroll(window);
+    expect(topBar).not.toHaveClass('is-hidden');
+  });
+
+  it('hides the top chrome before jumping from the table of contents', () => {
+    render(<App />);
+    const topBar = screen.getByRole('banner');
+
+    fireEvent.click(screen.getByRole('link', { name: '表格也不能廉价' }));
+
+    expect(topBar).toHaveClass('is-hidden');
+  });
+
   it('shows recent files on the welcome screen', () => {
     addRecentMarkdownFile({
       path: '/Users/zuiyou/notes/product-plan.md',
