@@ -1,6 +1,11 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode, type SVGProps } from 'react';
 import type { MarkdownDocument } from './shared/types';
-import { isTauriRuntime, openMarkdownFile, readBrowserMarkdownFile } from './features/file/openMarkdownFile';
+import {
+  isTauriRuntime,
+  openMarkdownFile,
+  readBrowserMarkdownFile,
+  takePendingOpenedMarkdownFile,
+} from './features/file/openMarkdownFile';
 import { isMarkdownFileName } from './features/file/markdownFileRules';
 import { MarkdownRenderer } from './features/markdown/MarkdownRenderer';
 import { sampleMarkdown } from './features/markdown/sampleMarkdown';
@@ -128,6 +133,9 @@ function ReaderApp() {
           if (!disposed) setDropActive(event.payload);
         }),
       );
+
+      const pendingDocument = await takePendingOpenedMarkdownFile();
+      if (!disposed && pendingDocument) loadDocument(pendingDocument);
     }
 
     subscribeToNativeFileEvents().catch(showError);

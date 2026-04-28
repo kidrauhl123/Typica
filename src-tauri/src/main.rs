@@ -2,8 +2,9 @@ use serde::Serialize;
 use std::{
     fs,
     path::{Path, PathBuf},
+    sync::Mutex,
 };
-use tauri::{DragDropEvent, Emitter, WebviewEvent};
+use tauri::{DragDropEvent, Emitter, Manager, RunEvent, Url, WebviewEvent};
 use tauri_plugin_dialog::DialogExt;
 
 const MAX_MARKDOWN_BYTES: u64 = 10 * 1024 * 1024;
@@ -17,6 +18,9 @@ struct MarkdownDocument {
     content: String,
     is_sample: bool,
 }
+
+#[derive(Default)]
+struct PendingOpenedDocument(Mutex<Option<MarkdownDocument>>);
 
 #[tauri::command]
 async fn open_markdown_file(app: tauri::AppHandle) -> Result<Option<MarkdownDocument>, String> {
@@ -43,6 +47,18 @@ async fn open_dropped_markdown_file(path: String) -> Result<MarkdownDocument, St
     read_selected_markdown_file(PathBuf::from(path))
 }
 
+#[tauri::command]
+fn take_pending_opened_markdown_file(
+    pending: tauri::State<'_, PendingOpenedDocument>,
+) -> Result<Option<MarkdownDocument>, String> {
+    let mut document = pending
+        .0
+        .lock()
+        .map_err(|_| "无法读取待打开文件状态".to_string())?;
+
+    Ok(document.take())
+}
+
 fn is_markdown_extension(extension: &str) -> bool {
     matches!(
         extension.to_ascii_lowercase().as_str(),
@@ -63,6 +79,56 @@ fn read_first_markdown_file(paths: &[PathBuf]) -> Result<Option<MarkdownDocument
     };
 
     read_selected_markdown_file(path.clone()).map(Some)
+}
+
+fn first_file_url_path(urls: &[Url]) -> Option<PathBuf> {
+    urls.iter()
+        .filter(|url| url.scheme() == "file")
+        .filter_map(|url| url.to_file_path().ok())
+        .find(|path| is_markdown_path(path))
+}
+
+fn read_first_opened_markdown_url(urls: &[Url]) -> Result<Option<MarkdownDocument>, String> {
+    let Some(path) = first_file_url_path(urls) else {
+        return Ok(None);
+    };
+
+    read_selected_markdown_file(path).map(Some)
+}
+
+fn store_pending_document(
+    app: &tauri::AppHandle,
+    document: MarkdownDocument,
+) -> Result<(), String> {
+    let pending = app.state::<PendingOpenedDocument>();
+    let mut pending_document = pending
+        .0
+        .lock()
+        .map_err(|_| "无法保存待打开文件状态".to_string())?;
+    *pending_document = Some(document.clone());
+    drop(pending_document);
+
+    let _ = app.emit("markdown-file-opened", document);
+    Ok(())
+}
+
+fn handle_opened_urls(app: &tauri::AppHandle, urls: &[Url]) {
+    match read_first_opened_markdown_url(urls) {
+        Ok(Some(document)) => {
+            if let Err(error) = store_pending_document(app, document) {
+                let _ = app.emit("markdown-file-error", error);
+            }
+        }
+        Ok(None) => {
+            let _ = app.emit(
+                "markdown-file-error",
+                "请用 MarkdownPreview 打开 .md、.markdown、.mdown 或 .mkd 文件",
+            );
+        }
+        Err(error) => {
+            let _ = app.emit("markdown-file-error", error);
+        }
+    }
 }
 
 fn read_selected_markdown_file(path_buf: PathBuf) -> Result<MarkdownDocument, String> {
@@ -109,7 +175,8 @@ fn read_selected_markdown_file(path_buf: PathBuf) -> Result<MarkdownDocument, St
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    let app = tauri::Builder::default()
+        .manage(PendingOpenedDocument::default())
         .plugin(tauri_plugin_dialog::init())
         .on_webview_event(|webview, event| {
             if let WebviewEvent::DragDrop(event) = event {
@@ -145,10 +212,17 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             open_markdown_file,
-            open_dropped_markdown_file
+            open_dropped_markdown_file,
+            take_pending_opened_markdown_file
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running MarkdownPreview");
+        .build(tauri::generate_context!())
+        .expect("error while building MarkdownPreview");
+
+    app.run(|app, event| {
+        if let RunEvent::Opened { urls } = event {
+            handle_opened_urls(app, &urls);
+        }
+    });
 }
 
 fn main() {
@@ -234,5 +308,40 @@ mod tests {
 
         assert!(document.is_none());
         let _ = fs::remove_file(text_path);
+    }
+
+    #[test]
+    fn opened_url_reader_chooses_supported_markdown_file_url() {
+        let text_path = unique_temp_path("first.txt");
+        let md_path = unique_temp_path("opened.md");
+        fs::write(&text_path, "not markdown").expect("temp txt should be written");
+        fs::write(&md_path, "# Opened from Finder").expect("temp markdown should be written");
+        let urls = vec![
+            Url::from_file_path(&text_path).expect("txt file URL should be created"),
+            Url::from_file_path(&md_path).expect("md file URL should be created"),
+        ];
+
+        let document = read_first_opened_markdown_url(&urls)
+            .expect("opened URL should be processed")
+            .expect("markdown URL should be chosen");
+
+        assert_eq!(
+            document.file_name,
+            md_path.file_name().unwrap().to_string_lossy()
+        );
+        assert!(document.content.contains("Opened from Finder"));
+
+        let _ = fs::remove_file(text_path);
+        let _ = fs::remove_file(md_path);
+    }
+
+    #[test]
+    fn opened_url_reader_ignores_non_file_urls() {
+        let urls = vec![Url::parse("https://example.com/readme.md").expect("URL should parse")];
+
+        let document = read_first_opened_markdown_url(&urls)
+            .expect("non-file URL should not be an error");
+
+        assert!(document.is_none());
     }
 }

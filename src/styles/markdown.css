@@ -136,14 +136,49 @@
 .code-caption {
   display: flex;
   align-items: center;
-  height: 34px;
-  padding: 0 1rem;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-height: 34px;
+  padding: 0 0.55rem 0 1rem;
   border-bottom: 1px solid color-mix(in srgb, var(--code-border), transparent 18%);
   color: var(--text-muted);
   font-family: 'SF Mono', 'JetBrains Mono', ui-monospace, monospace;
   font-size: 0.72rem;
   letter-spacing: 0.04em;
   text-transform: uppercase;
+}
+
+.code-copy-button {
+  min-height: 24px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  padding: 0 0.6rem;
+  background: color-mix(in srgb, var(--surface), transparent 22%);
+  color: var(--text-muted);
+  cursor: pointer;
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', sans-serif;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+  opacity: 0.54;
+  transition:
+    border-color 160ms ease,
+    color 160ms ease,
+    opacity 160ms ease,
+    transform 160ms ease;
+}
+
+.code-card:hover .code-copy-button,
+.code-copy-button:focus-visible {
+  opacity: 1;
+}
+
+.code-copy-button:hover,
+.code-copy-button:focus-visible {
+  border-color: color-mix(in srgb, var(--accent), transparent 64%);
+  color: var(--accent-strong);
+  transform: translateY(-1px);
 }
 
 .markdown-body pre,

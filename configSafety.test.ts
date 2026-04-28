@@ -18,11 +18,24 @@ describe('desktop bundle/runtime configuration', () => {
     expect(mainWindow.create).not.toBe(false);
   });
 
-  it('lets the frontend receive real HTML5 file drops in the WebView', () => {
+  it('keeps native file drops available to the app-level HTML5 drop handlers', () => {
     const tauriConfig = JSON.parse(readFileSync(new URL('./src-tauri/tauri.conf.json', import.meta.url), 'utf8'));
-    const [mainWindow] = tauriConfig.app.windows;
+    const mainWindow = tauriConfig.app.windows.find((window: { label?: string }) => window.label === 'main');
 
-    expect(mainWindow.dragDropEnabled).toBe(false);
+    expect(mainWindow?.dragDropEnabled).toBe(false);
+  });
+
+  it('registers Markdown file associations for Finder and Open With', () => {
+    const tauriConfig = JSON.parse(readFileSync(new URL('./src-tauri/tauri.conf.json', import.meta.url), 'utf8'));
+
+    expect(tauriConfig.bundle.fileAssociations).toEqual([
+      expect.objectContaining({
+        ext: ['md', 'markdown', 'mdown', 'mkd'],
+        name: 'Markdown document',
+        role: 'Viewer',
+        rank: 'Alternate',
+      }),
+    ]);
   });
 
   it('uses a loopback dev URL that macOS WKWebView can resolve consistently', () => {

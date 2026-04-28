@@ -31,6 +31,15 @@
   "bundle": {
     "active": true,
     "targets": ["app"],
-    "icon": ["icons/icon.png"]
+    "icon": ["icons/icon.png"],
+    "fileAssociations": [
+      {
+        "ext": ["md", "markdown", "mdown", "mkd"],
+        "name": "Markdown document",
+        "role": "Viewer",
+        "rank": "Alternate",
+        "contentTypes": ["net.daringfireball.markdown", "public.plain-text"]
+      }
+    ]
   }
 }

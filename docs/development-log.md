@@ -503,3 +503,123 @@ npm run tauri:build
 ### 下一步
 
 UI chrome 打磨完成后，下一步进入桌面集成：**Finder 双击 `.md` 打开 / Open With 支持**。
+
+## 2026-04-28 16:08 CST — 支持 Finder/Open With 打开并给代码块加复制按钮
+
+### 本轮目标
+
+按计划继续桌面集成，同时补一个阅读器高频细节：
+
+1. 让 MarkdownPreview 可以从 macOS Finder / Open With 打开 Markdown 文件。
+2. 给代码块右上角增加复制按钮，方便阅读技术文档时复制片段。
+
+### 已完成
+
+#### Finder / Open With 支持
+
+- 在 Tauri bundle 配置中新增 Markdown 文件关联：
+  - `.md`
+  - `.markdown`
+  - `.mdown`
+  - `.mkd`
+- macOS bundle 角色设为 `Viewer`，handler rank 设为 `Alternate`，避免抢占系统默认编辑器，同时可在“打开方式”里选择 MarkdownPreview。
+- Rust 侧接入 `RunEvent::Opened`，处理 macOS 通过 Finder/Open With 传入的 file URL。
+- 继续复用现有安全读取规则：
+  - 只接受 Markdown 扩展名；
+  - 必须是普通文件；
+  - 文件大小不超过 10MB；
+  - Rust 侧 canonicalize 后读取。
+- 增加 `PendingOpenedDocument` 状态和 `take_pending_opened_markdown_file` command：
+  - 防止 App 冷启动时 Open With 事件早于前端 listener，导致文件打开事件丢失；
+  - 前端启动订阅 native events 后会主动取一次 pending document。
+
+#### 代码块复制按钮
+
+- `CodeBlock` 顶部 caption 从单纯语言标签改为：左侧语言、右侧“复制”按钮。
+- 点击后调用 `navigator.clipboard.writeText(code)`，复制原始 fenced code 内容。
+- 成功后按钮短暂显示“已复制”；失败时显示“复制失败”。
+- 样式保持低干扰：默认半透明，hover/focus 时提高可见度。
+- 保持此前 macOS WKWebView 兼容约束：没有恢复 Shiki，没有引入高风险正则或高亮 chunk。
+
+### 新增/调整测试
+
+- `configSafety.test.ts`：断言 bundle 注册 Markdown 文件关联。
+- `finderOpen.test.ts`：静态断言 Rust 侧存在 `RunEvent::Opened`、`handle_opened_urls`、`PendingOpenedDocument` 和 pending command。
+- `src-tauri/src/main.rs` Rust 单测新增：
+  - 从 file URL 列表里选择 Markdown 文件；
+  - 忽略非 file URL。
+- `CodeBlock.test.tsx`：验证复制按钮会把原始代码写入 clipboard，并显示“已复制”。
+
+### 验证
+
+已通过：
+
+```text
+npm run check
+npm run test
+npm run build
+cargo +stable test --manifest-path src-tauri/Cargo.toml
+cargo +stable check --manifest-path src-tauri/Cargo.toml
+cargo +stable clippy --manifest-path src-tauri/Cargo.toml -- -D warnings
+npm run tauri:build
+```
+
+测试结果：
+
+```text
+11 个前端测试文件通过
+26 个前端测试通过
+7 个 Rust 测试通过
+```
+
+兼容性扫描：
+
+```text
+bad_tokens= []
+```
+
+确认打包 JS 中仍未出现旧 WKWebView 风险 token：
+
+```text
+(?<
+(?<=
+(?<!
+shiki
+@shikijs
+gfm-autolink
+```
+
+真实 App 验证：
+
+- `Info.plist` 已包含 `CFBundleDocumentTypes`，列出 `md/markdown/mdown/mkd`。
+- 使用命令模拟 Open With：
+
+```bash
+open -n -a /Users/zuiyou/github/MarkdownPreview/src-tauri/target/release/bundle/macos/MarkdownPreview.app /tmp/markdownpreview-open-with-test.md
+```
+
+- 真实 macOS App 截图确认：
+  - 顶部显示 `markdownpreview-open-with-test.md`；
+  - 正文显示 `Open With Works`，不是 Welcome 示例；
+  - 代码块右上角显示“复制”按钮；
+  - 右侧目录和正文布局正常。
+
+截图路径：
+
+```text
+/tmp/markdownpreview-open-with-copy-native.png
+```
+
+浏览器/dev 回归：
+
+- 模拟点击代码块复制按钮，确认按钮变为“已复制”；
+- clipboard 收到完整原始代码内容。
+
+### 下一步建议
+
+桌面集成进入可用状态后，下一步建议做 **最近文件列表**：
+
+- 打开/拖拽/Open With 成功后记录最近文件；
+- 欢迎页显示最近打开的 Markdown；
+- 点击最近文件直接打开；
+- 仍由 Rust 侧校验和读取，避免前端任意读路径。

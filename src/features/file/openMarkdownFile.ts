@@ -50,6 +50,12 @@ export async function openMarkdownFile(): Promise<MarkdownDocument | null> {
   return invoke<MarkdownDocument | null>('open_markdown_file');
 }
 
+export async function takePendingOpenedMarkdownFile(): Promise<MarkdownDocument | null> {
+  if (!isTauriRuntime()) return null;
+
+  return invoke<MarkdownDocument | null>('take_pending_opened_markdown_file');
+}
+
 export async function openDroppedMarkdownPath(path: string): Promise<MarkdownDocument> {
   if (!isMarkdownFileName(path)) {
     throw new Error('请拖入 .md、.markdown、.mdown 或 .mkd Markdown 文件');
