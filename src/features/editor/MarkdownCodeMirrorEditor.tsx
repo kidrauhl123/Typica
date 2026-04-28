@@ -60,6 +60,126 @@ function headingMarkerRange(text: string) {
   return { from: 0, to: match[1].length };
 }
 
+type InlineDecorationRange = {
+  from: number;
+  to: number;
+  className: string;
+};
+
+type ClaimedRange = {
+  from: number;
+  to: number;
+};
+
+function rangeIsFree(from: number, to: number, claimed: ClaimedRange[]) {
+  return claimed.every((range) => to <= range.from || from >= range.to);
+}
+
+function addInlineRange(ranges: InlineDecorationRange[], from: number, to: number, className: string) {
+  if (to <= from) return;
+  ranges.push({ from, to, className });
+}
+
+function claimInlineSyntaxSpan(claimed: ClaimedRange[], from: number, to: number) {
+  claimed.push({ from, to });
+}
+
+function collectCodeSpanDecorations(text: string, ranges: InlineDecorationRange[], claimed: ClaimedRange[]) {
+  const codePattern = /`([^`\n]+)`/g;
+  for (const match of text.matchAll(codePattern)) {
+    const full = match[0];
+    const start = match.index ?? 0;
+    const end = start + full.length;
+    if (!rangeIsFree(start, end, claimed)) continue;
+
+    claimInlineSyntaxSpan(claimed, start, end);
+    addInlineRange(ranges, start, start + 1, 'cm-md-inline-marker cm-md-code-marker');
+    addInlineRange(ranges, start + 1, end - 1, 'cm-md-inline-code');
+    addInlineRange(ranges, end - 1, end, 'cm-md-inline-marker cm-md-code-marker');
+  }
+}
+
+function collectLinkDecorations(text: string, ranges: InlineDecorationRange[], claimed: ClaimedRange[]) {
+  const linkPattern = /\[([^\]\n]+)\]\(([^)\n]+)\)/g;
+  for (const match of text.matchAll(linkPattern)) {
+    const full = match[0];
+    const label = match[1];
+    const destination = match[2];
+    const start = match.index ?? 0;
+    const end = start + full.length;
+    if (!rangeIsFree(start, end, claimed)) continue;
+
+    const labelStart = start + 1;
+    const labelEnd = labelStart + label.length;
+    const destinationStart = labelEnd + 2;
+    const destinationEnd = destinationStart + destination.length;
+
+    claimInlineSyntaxSpan(claimed, start, end);
+    addInlineRange(ranges, start, labelStart, 'cm-md-inline-marker cm-md-link-marker');
+    addInlineRange(ranges, labelStart, labelEnd, 'cm-md-link-text');
+    addInlineRange(ranges, labelEnd, destinationStart, 'cm-md-inline-marker cm-md-link-marker');
+    addInlineRange(ranges, destinationStart, destinationEnd, 'cm-md-link-destination');
+    addInlineRange(ranges, destinationEnd, end, 'cm-md-inline-marker cm-md-link-marker');
+  }
+}
+
+function delimiterCanOpenOrClose(text: string, position: number, delimiter: string) {
+  if (delimiter.length > 1) return true;
+  const previous = text[position - 1];
+  const next = text[position + 1];
+  return previous !== delimiter && next !== delimiter;
+}
+
+function collectDelimitedDecorations(
+  text: string,
+  delimiter: string,
+  contentClassName: string,
+  markerClassName: string,
+  ranges: InlineDecorationRange[],
+  claimed: ClaimedRange[],
+) {
+  let searchFrom = 0;
+  while (searchFrom < text.length) {
+    const start = text.indexOf(delimiter, searchFrom);
+    if (start < 0) break;
+    const contentStart = start + delimiter.length;
+    if (!delimiterCanOpenOrClose(text, start, delimiter)) {
+      searchFrom = contentStart;
+      continue;
+    }
+
+    let end = text.indexOf(delimiter, contentStart);
+    while (end >= 0 && !delimiterCanOpenOrClose(text, end, delimiter)) {
+      end = text.indexOf(delimiter, end + delimiter.length);
+    }
+    if (end < 0) break;
+
+    const content = text.slice(contentStart, end);
+    const fullEnd = end + delimiter.length;
+    if (content.trim() && rangeIsFree(start, fullEnd, claimed)) {
+      claimInlineSyntaxSpan(claimed, start, fullEnd);
+      addInlineRange(ranges, start, contentStart, `cm-md-inline-marker ${markerClassName}`);
+      addInlineRange(ranges, contentStart, end, contentClassName);
+      addInlineRange(ranges, end, fullEnd, `cm-md-inline-marker ${markerClassName}`);
+    }
+    searchFrom = fullEnd;
+  }
+}
+
+function inlineMarkdownDecorations(text: string) {
+  const ranges: InlineDecorationRange[] = [];
+  const claimed: ClaimedRange[] = [];
+
+  collectCodeSpanDecorations(text, ranges, claimed);
+  collectLinkDecorations(text, ranges, claimed);
+  collectDelimitedDecorations(text, '**', 'cm-md-strong', 'cm-md-strong-marker', ranges, claimed);
+  collectDelimitedDecorations(text, '__', 'cm-md-strong', 'cm-md-strong-marker', ranges, claimed);
+  collectDelimitedDecorations(text, '*', 'cm-md-emphasis', 'cm-md-emphasis-marker', ranges, claimed);
+  collectDelimitedDecorations(text, '_', 'cm-md-emphasis', 'cm-md-emphasis-marker', ranges, claimed);
+
+  return ranges.sort((left, right) => left.from - right.from || left.to - right.to);
+}
+
 function buildLivePreviewDecorations(view: EditorView) {
   const builder = new RangeSetBuilder<Decoration>();
   const activeLineNumber = view.state.doc.lineAt(view.state.selection.main.head).number;
@@ -83,6 +203,14 @@ function buildLivePreviewDecorations(view: EditorView) {
           Decoration.mark({
             class: `cm-md-syntax-marker cm-md-heading-marker${isActiveLine ? ' cm-md-active-marker' : ''}`,
           }),
+        );
+      }
+
+      for (const inlineRange of inlineMarkdownDecorations(line.text)) {
+        builder.add(
+          line.from + inlineRange.from,
+          line.from + inlineRange.to,
+          Decoration.mark({ class: inlineRange.className }),
         );
       }
 

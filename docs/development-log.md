@@ -1346,3 +1346,59 @@ npm run tauri:build
 ### 下一步
 - 继续做更细的 CodeMirror inline decorations：加粗/斜体/link marker 的非 active 弱化与 active 显示。
 - 后续再做表格 cell-level editing，不回退到 block textarea 架构。
+
+## 2026-04-28 23:11 CST — CodeMirror inline Live Preview decoration
+
+### 背景
+上一轮已经把编辑模式稳定在单一 CodeMirror 6 连续编辑器，并补齐 heading/blockquote/list/code fence/table 的行级 Live Preview 样式。这一轮继续推进 inline 级别的 Obsidian-like 体验，让常见行内 Markdown 不再只是普通源码文本。
+
+### 实现
+- 采用 TDD：先新增 `adds inline Live Preview decorations for emphasis, code, and links` 测试，并确认它因缺少 `.cm-md-strong` decoration 失败。
+- 在 `MarkdownCodeMirrorEditor.tsx` 中新增 inline decoration 收集逻辑：
+  - `**bold**` / `__bold__`：正文 span 标记为 `.cm-md-strong`，语法 marker 标记为 `.cm-md-inline-marker .cm-md-strong-marker`。
+  - `*italic*` / `_italic_`：正文 span 标记为 `.cm-md-emphasis`，语法 marker 标记为 `.cm-md-inline-marker .cm-md-emphasis-marker`。
+  - `` `inline code` ``：内容标记为 `.cm-md-inline-code`，反引号标记为 `.cm-md-inline-marker .cm-md-code-marker`。
+  - `[text](url)`：链接文本标记为 `.cm-md-link-text`，URL 标记为 `.cm-md-link-destination`，括号/中括号标记为 `.cm-md-inline-marker .cm-md-link-marker`。
+- inline parser 避免使用 lookbehind / named capture 等旧 WebKit 风险正则；继续通过 bundle token scan 保护 macOS 12 WKWebView 兼容性。
+- CSS 中新增 inline 视觉：
+  - strong 加粗；
+  - emphasis 斜体；
+  - inline code 浅色胶囊；
+  - link text 类链接颜色与下划线；
+  - URL 与 Markdown marker 弱化，active line 中 marker 稍微增强。
+
+### 验证
+- RED：`npm run test -- src/App.test.tsx -t "adds inline Live Preview decorations"` 初次失败，原因是 `.cm-md-strong` 不存在。
+- GREEN：实现后同一 targeted test 通过。
+- 前端完整验证通过：
+  ```bash
+  npm run check && npm run test && npm run build
+  ```
+  结果：16 个 test files 通过，47 个 tests 通过。
+- 兼容扫描通过：
+  ```text
+  bad_tokens= []
+  ```
+- 浏览器交互验证通过：
+  - 单一 `.cm-editor`；
+  - inline strong / emphasis / code / link text / link destination decoration 均存在；
+  - active line 中 inline decoration 正常显示；
+  - console 无 JS errors。
+- 视觉检查确认：
+  - bold 加粗；italic 斜体；inline code 有浅色胶囊；link text 像链接；URL/Markdown 标记弱化；顶部工具栏仍简洁稳定。
+- Rust/Tauri 验证通过：
+  ```bash
+  cargo +stable fmt --manifest-path src-tauri/Cargo.toml
+  cargo +stable test --manifest-path src-tauri/Cargo.toml
+  cargo +stable check --manifest-path src-tauri/Cargo.toml
+  cargo +stable clippy --manifest-path src-tauri/Cargo.toml -- -D warnings
+  npm run tauri:build
+  ```
+- 打包产物：
+  ```text
+  /Users/zuiyou/github/MarkdownPreview/src-tauri/target/release/bundle/macos/MarkdownPreview.app
+  ```
+
+### 下一步
+- 更接近 Obsidian 的 syntax hiding：非 active line 可进一步弱化/隐藏部分 marker，active line 保持可编辑源码感。
+- 继续补齐 task checkbox、strikethrough、image/link widget、列表缩进和表格 cell-level editing。

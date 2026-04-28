@@ -296,6 +296,41 @@ describe('App welcome affordance', () => {
     expect(document.querySelector('.cm-md-heading-1')).not.toHaveClass('cm-md-active-line');
   });
 
+  it('adds inline Live Preview decorations for emphasis, code, and links', async () => {
+    render(<App />);
+
+    fireEvent.click(screen.getByRole('button', { name: '编辑' }));
+
+    const editorContent = await screen.findByRole('textbox', { name: 'Markdown 编辑器' });
+    const editorRoot = editorContent.closest('.cm-editor') as (HTMLElement & {
+      __markdownCodeMirrorView?: {
+        state: { doc: { length: number; line(number: number): { from: number; text: string } } };
+        dispatch(spec: { changes?: { from: number; to?: number; insert: string }; selection?: { anchor: number } }): void;
+      };
+    }) | null;
+    const view = editorRoot!.__markdownCodeMirrorView!;
+
+    view.dispatch({
+      changes: {
+        from: 0,
+        to: view.state.doc.length,
+        insert: 'Inline **bold text** and *italic text* with `code value` plus [a link](https://example.com).',
+      },
+    });
+
+    await waitFor(() => expect(document.querySelector('.cm-md-strong')).toHaveTextContent('bold text'));
+    expect(document.querySelector('.cm-md-emphasis')).toHaveTextContent('italic text');
+    expect(document.querySelector('.cm-md-inline-code')).toHaveTextContent('code value');
+    expect(document.querySelector('.cm-md-link-text')).toHaveTextContent('a link');
+    expect(document.querySelector('.cm-md-link-destination')).toHaveTextContent('https://example.com');
+    expect(document.querySelectorAll('.cm-md-inline-marker').length).toBeGreaterThanOrEqual(8);
+
+    const inlineLine = view.state.doc.line(1);
+    view.dispatch({ selection: { anchor: inlineLine.from + inlineLine.text.indexOf('bold') } });
+
+    await waitFor(() => expect(document.querySelector('.cm-md-active-line .cm-md-strong')).toHaveTextContent('bold text'));
+  });
+
   it('auto-refreshes the current native document when the source file changes', async () => {
     (window as Window & { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__ = {};
     window.__MARKDOWN_PREVIEW_REFRESH_INTERVAL_MS__ = 20;
