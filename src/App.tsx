@@ -51,7 +51,7 @@ declare global {
   }
 }
 
-type IconName = 'toc' | 'moon' | 'sun' | 'folder' | 'search' | 'edit' | 'reader' | 'settings';
+type IconName = 'toc' | 'moon' | 'sun' | 'folder' | 'search' | 'edit' | 'reader';
 
 function ChromeIcon({ name, ...props }: { name: IconName } & SVGProps<SVGSVGElement>) {
   const paths: Record<IconName, ReactNode> = {
@@ -101,16 +101,6 @@ function ChromeIcon({ name, ...props }: { name: IconName } & SVGProps<SVGSVGElem
         <path d="M9 12.5h4.8" />
       </>
     ),
-    settings: (
-      <>
-        <path d="M4 7h10" />
-        <path d="M18 7h2" />
-        <circle cx="16" cy="7" r="2" />
-        <path d="M4 17h2" />
-        <path d="M10 17h10" />
-        <circle cx="8" cy="17" r="2" />
-      </>
-    ),
   };
 
   return (
@@ -129,7 +119,6 @@ function ReaderApp() {
   const [dropActive, setDropActive] = useState(false);
   const [topChromeHidden, setTopChromeHidden] = useState(false);
   const [mode, setMode] = useState<'read' | 'edit' | 'source'>('read');
-  const [editorSettingsOpen, setEditorSettingsOpen] = useState(false);
   const [draftContent, setDraftContent] = useState(sampleDocument.content);
   const [isDirty, setIsDirty] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
@@ -162,7 +151,6 @@ function ReaderApp() {
       setDraftContent(nextDocument.content);
       setIsDirty(false);
       setMode('read');
-      setEditorSettingsOpen(false);
       setSearchQuery('');
       setRecentFiles(addRecentMarkdownFile(nextDocument));
       setError(null);
@@ -471,9 +459,8 @@ function ReaderApp() {
         <div className="top-actions">
           <button
             type="button"
-            className={`icon-button mode-toggle${mode !== 'read' ? ' is-active' : ''}`}
+            className="icon-button mode-toggle"
             aria-label={mode !== 'read' ? '阅读' : '编辑'}
-            aria-pressed={mode !== 'read'}
             title={mode !== 'read' ? '阅读模式' : '编辑模式'}
             onClick={() => {
               setMode((value) => {
@@ -481,8 +468,6 @@ function ReaderApp() {
                 if (nextMode === 'edit') {
                   setSearchOpen(false);
                   setSearchQuery('');
-                } else {
-                  setEditorSettingsOpen(false);
                 }
                 return nextMode;
               });
@@ -490,18 +475,6 @@ function ReaderApp() {
           >
             <ChromeIcon name={mode !== 'read' ? 'reader' : 'edit'} className="chrome-icon" />
           </button>
-          {mode !== 'read' ? (
-            <button
-              type="button"
-              className={`icon-button${editorSettingsOpen ? ' is-active' : ''}`}
-              aria-label="编辑设置"
-              aria-pressed={editorSettingsOpen}
-              title="编辑设置"
-              onClick={() => setEditorSettingsOpen((value) => !value)}
-            >
-              <ChromeIcon name="settings" className="chrome-icon" />
-            </button>
-          ) : null}
           {isDirty ? <span className="dirty-indicator">未保存</span> : null}
           {mode !== 'read' ? (
             <button type="button" className="save-button" disabled={!isDirty || isSaving} onClick={() => void handleSave()}>
@@ -510,7 +483,7 @@ function ReaderApp() {
           ) : null}
           <button
             type="button"
-            className={`icon-button${searchOpen ? ' is-active' : ''}`}
+            className="icon-button"
             aria-label="搜索"
             aria-pressed={searchOpen}
             title="搜索 · Cmd+F"
@@ -524,7 +497,7 @@ function ReaderApp() {
           </button>
           <button
             type="button"
-            className={`icon-button${tocVisible ? ' is-active' : ''}`}
+            className="icon-button"
             aria-label={tocLabel}
             aria-pressed={tocVisible}
             title={tocLabel}
@@ -547,30 +520,6 @@ function ReaderApp() {
           </button>
         </div>
       </header>
-
-      {editorSettingsOpen && mode !== 'read' ? (
-        <section className="editor-settings-popover" role="group" aria-label="编辑设置">
-          <span className="settings-popover-title">编辑模式</span>
-          <label>
-            <input
-              type="radio"
-              name="editor-mode"
-              checked={mode === 'edit'}
-              onChange={() => setMode('edit')}
-            />
-            实时预览
-          </label>
-          <label>
-            <input
-              type="radio"
-              name="editor-mode"
-              checked={mode === 'source'}
-              onChange={() => setMode('source')}
-            />
-            源码模式
-          </label>
-        </section>
-      ) : null}
 
       {searchOpen && mode === 'read' ? (
         <section className="search-popover" role="search" aria-label="当前文档搜索">

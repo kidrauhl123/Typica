@@ -149,9 +149,8 @@ export function parseMarkdownBlocks(content: string): MarkdownBlock[] {
 }
 
 export function replaceMarkdownBlock(content: string, blockId: string, nextRaw: string) {
-  const normalizedRaw = nextRaw.replace(/\n+$/g, '');
   return parseMarkdownBlocks(content)
-    .map((block) => `${block.id === blockId ? normalizedRaw : block.raw}${block.separator}`)
+    .map((block) => `${block.id === blockId ? nextRaw : block.raw}${block.separator}`)
     .join('');
 }
 

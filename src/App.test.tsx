@@ -192,32 +192,46 @@ describe('App welcome affordance', () => {
     expect(screen.getByRole('table')).toBeVisible();
   });
 
-  it('keeps full-source editing out of the main toolbar and available from editor settings', async () => {
-    render(<App />);
+  it('keeps the toolbar to one stable read/edit toggle without source/settings chrome or active circles', async () => {
+    const { container } = render(<App />);
 
-    fireEvent.click(screen.getByRole('button', { name: '编辑' }));
+    const editToggle = screen.getByRole('button', { name: '编辑' });
+    expect(editToggle).toHaveClass('mode-toggle');
+    expect(editToggle).not.toHaveClass('is-active');
+    expect(container.querySelector('.top-actions .is-active')).toBeNull();
     expect(screen.queryByRole('button', { name: '源码' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '编辑设置' })).not.toBeInTheDocument();
+
+    fireEvent.click(editToggle);
+
+    const readToggle = screen.getByRole('button', { name: '阅读' });
+    expect(readToggle).toHaveClass('mode-toggle');
+    expect(readToggle).not.toHaveClass('is-active');
+    expect(container.querySelector('.top-actions .is-active')).toBeNull();
+    expect(screen.queryByRole('button', { name: '源码' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '编辑设置' })).not.toBeInTheDocument();
     expect(screen.queryByRole('textbox', { name: 'Markdown 源码' })).not.toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole('button', { name: '编辑设置' }));
-    fireEvent.click(screen.getByRole('radio', { name: '源码模式' }));
-
-    expect(screen.getByRole('textbox', { name: 'Markdown 源码' })).toBeVisible();
   });
 
-  it('keeps active heading and paragraph editors visually close to preview typography', async () => {
+  it('keeps active heading and paragraph editors visually close to preview typography and lets Enter create a visible new line', async () => {
     render(<App />);
 
     fireEvent.click(screen.getByRole('button', { name: '编辑' }));
     fireEvent.click(screen.getByRole('heading', { name: 'MarkdownPreview' }));
 
     expect(screen.getByText('#')).toHaveClass('heading-source-marker');
-    expect(screen.getByRole('textbox', { name: '编辑标题文本' })).toHaveClass('heading-text-editor', 'is-heading-level-1');
+    const headingEditor = screen.getByRole('textbox', { name: '编辑标题文本' });
+    expect(headingEditor).toHaveClass('heading-text-editor', 'is-heading-level-1');
+    fireEvent.keyDown(headingEditor, { key: 'Enter' });
+    expect((headingEditor as HTMLTextAreaElement).value.endsWith('\n')).toBe(true);
 
-    fireEvent.keyDown(screen.getByRole('textbox', { name: '编辑标题文本' }), { key: 'Escape' });
+    fireEvent.keyDown(headingEditor, { key: 'Escape' });
     fireEvent.click(screen.getByText(/这是一个/));
 
-    expect(screen.getByRole('textbox', { name: '编辑段落块' })).toHaveClass('prose-block-editor');
+    const paragraphEditor = screen.getByRole('textbox', { name: '编辑段落块' });
+    expect(paragraphEditor).toHaveClass('prose-block-editor');
+    fireEvent.keyDown(paragraphEditor, { key: 'Enter' });
+    expect((paragraphEditor as HTMLTextAreaElement).value.endsWith('\n')).toBe(true);
   });
 
   it('auto-refreshes the current native document when the source file changes', async () => {

@@ -140,8 +140,7 @@ button {
 }
 
 .icon-button:hover,
-.icon-button:focus-visible,
-.icon-button.is-active {
+.icon-button:focus-visible {
   border-color: color-mix(in srgb, var(--border-subtle), transparent 34%);
   background: color-mix(in srgb, var(--page-bg), transparent 34%);
   color: var(--text-secondary);
@@ -509,39 +508,6 @@ button {
   backdrop-filter: blur(14px) saturate(1.06);
 }
 
-.editor-settings-popover {
-  position: fixed;
-  z-index: 20;
-  top: 58px;
-  right: 92px;
-  display: grid;
-  gap: 10px;
-  min-width: 168px;
-  border: 1px solid color-mix(in srgb, var(--border-subtle), transparent 22%);
-  border-radius: 18px;
-  padding: 12px;
-  background: color-mix(in srgb, var(--page-bg), transparent 4%);
-  color: var(--text-secondary);
-  box-shadow: var(--shadow-soft);
-  backdrop-filter: blur(14px) saturate(1.06);
-}
-
-.settings-popover-title {
-  color: var(--text-muted);
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
-.editor-settings-popover label {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 13px;
-  font-weight: 620;
-}
-
 .search-popover input {
   width: min(260px, 42vw);
   border: 0;
@@ -657,7 +623,8 @@ button {
 .live-preview-block-editor {
   width: 100%;
   min-height: 3.8rem;
-  resize: vertical;
+  resize: none;
+  overflow: hidden;
   border: 1px solid color-mix(in srgb, var(--accent), transparent 62%);
   border-radius: 14px;
   padding: 0.8rem 0.9rem;
