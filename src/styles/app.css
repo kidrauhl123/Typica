@@ -811,6 +811,38 @@ button {
   line-height: 1.55;
 }
 
+.markdown-codemirror-host .cm-md-table-toolbar {
+  display: flex;
+  gap: 0.4rem;
+  justify-content: flex-end;
+  padding: 0.45rem 0.55rem;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.markdown-codemirror-host .cm-md-table-toolbar button {
+  border: 1px solid color-mix(in srgb, var(--border-subtle), transparent 22%);
+  border-radius: 999px;
+  padding: 0.18rem 0.56rem;
+  background: color-mix(in srgb, var(--page-bg), transparent 10%);
+  color: var(--text-secondary);
+  cursor: pointer;
+  font: 650 0.78rem/1.3 -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', sans-serif;
+}
+
+.markdown-codemirror-host .cm-md-table-cell-input {
+  width: 100%;
+  min-width: 7rem;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  outline: none;
+}
+
+.markdown-codemirror-host .cm-md-table-cell-input:focus {
+  box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--accent), transparent 30%);
+}
+
 .markdown-codemirror-host .cm-md-table-preview th,
 .markdown-codemirror-host .cm-md-table-preview td {
   border-bottom: 1px solid var(--border-subtle);

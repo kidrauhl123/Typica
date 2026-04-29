@@ -2158,3 +2158,13 @@ git diff --check
   - 验证通过：`npm run check`、`npm run test`、`npm run build`、`cargo test --manifest-path src-tauri/Cargo.toml`、`git diff --check`。
 - 结果：前端 17 个测试文件 / 67 个测试通过，Rust 11 个测试通过。
 - 后续：表格 preview 目前先覆盖基础 pipe table；后续可继续增强对齐符号 `:---:` 的居中/右对齐、表格内 inline Markdown 渲染、以及复杂表格编辑时的当前单元格体验。
+
+## 2026-04-29 22:08 CST — Obsidian-like 可编辑表格 MVP
+
+- 目标：把上一轮“表格 inactive preview / active 退回源码”升级为更接近 Obsidian 的结构化表格编辑体验。
+- 实现：表格 preview widget 改为可编辑控件，表头和单元格以 rendered table 形式展示；直接在单元格输入会通过 CodeMirror transaction 同步回底层 Markdown 源码。
+- 实现：新增表格操作按钮，先支持添加行、添加列、删除最后一列；变更会重新序列化 Markdown pipe table，并保留 CodeMirror undo/dirty 机制。
+- 实现：表格解析记录块级 from/to 范围，更新时整块替换；表格内 `|` 会转义，换行会折叠为空格。
+- 样式：新增表格工具条和单元格输入样式，让表格保持阅读态外观，聚焦单元格时用细下划线提示编辑状态。
+- 测试：新增 App 级回归覆盖单元格直接编辑、添加行、添加列、删除列并同步 Markdown；更新 CSS 视觉契约测试。
+- 验证：`npm run check`、`npm run test`、`npm run build`、`cargo test --manifest-path src-tauri/Cargo.toml`、`git diff --check` 全部通过；前端 17 个测试文件、67 个测试通过；Rust 11 个测试通过。

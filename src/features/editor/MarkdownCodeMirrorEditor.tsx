@@ -430,6 +430,8 @@ type FencedCodeBlock = {
 type MarkdownTableBlock = {
   startLine: number;
   endLine: number;
+  from: number;
+  to: number;
   rows: string[][];
 };
 
@@ -452,44 +454,142 @@ function splitTableRow(text: string) {
     .map((cell) => cell.trim());
 }
 
+function escapeTableCell(cell: string) {
+  return cell.replace(/\|/g, '\\|').replace(/\r?\n/g, ' ');
+}
+
+function serializeTableRows(rows: string[][]) {
+  const [header = [], ...bodyRows] = rows;
+  const normalizedHeader = header.length > 0 ? header : [''];
+  const columnCount = Math.max(1, normalizedHeader.length, ...bodyRows.map((row) => row.length));
+  const normalizeRow = (row: string[]) => Array.from({ length: columnCount }, (_, index) => escapeTableCell(row[index] ?? ''));
+  const headerCells = normalizeRow(normalizedHeader);
+  const separatorCells = Array.from({ length: columnCount }, () => '---');
+  const serializedRows = [headerCells, separatorCells, ...bodyRows.map(normalizeRow)];
+  return serializedRows.map((row) => `| ${row.join(' | ')} |`).join('\n');
+}
+
+function withEditedTableCell(rows: string[][], rowIndex: number, columnIndex: number, value: string) {
+  return rows.map((row, currentRowIndex) => {
+    const nextRow = [...row];
+    if (currentRowIndex === rowIndex) nextRow[columnIndex] = value;
+    return nextRow;
+  });
+}
+
 class TablePreviewWidget extends WidgetType {
-  constructor(private readonly rows: string[][]) {
+  constructor(
+    private readonly rows: string[][],
+    private readonly from: number,
+    private readonly to: number,
+  ) {
     super();
   }
 
   eq(other: TablePreviewWidget) {
-    return JSON.stringify(other.rows) === JSON.stringify(this.rows);
+    return JSON.stringify(other.rows) === JSON.stringify(this.rows) && other.from === this.from && other.to === this.to;
   }
 
-  toDOM() {
+  private replaceTable(view: EditorView, rows: string[][]) {
+    view.dispatch({ changes: { from: this.from, to: this.to, insert: serializeTableRows(rows) } });
+  }
+
+  private addRow(view: EditorView) {
+    const columnCount = Math.max(1, this.rows[0]?.length ?? 1);
+    this.replaceTable(view, [...this.rows, Array.from({ length: columnCount }, () => '')]);
+  }
+
+  private addColumn(view: EditorView) {
+    this.replaceTable(view, this.rows.map((row) => [...row, '']));
+  }
+
+  private removeColumn(view: EditorView) {
+    const columnCount = Math.max(1, this.rows[0]?.length ?? 1);
+    if (columnCount <= 1) return;
+    this.replaceTable(view, this.rows.map((row) => row.slice(0, columnCount - 1)));
+  }
+
+  toDOM(view: EditorView) {
     const wrapper = document.createElement('span');
-    wrapper.className = 'cm-md-table-preview';
+    wrapper.className = 'cm-md-table-preview cm-md-table-editable-preview';
+
+    const toolbar = document.createElement('span');
+    toolbar.className = 'cm-md-table-toolbar';
+    const addRowButton = document.createElement('button');
+    addRowButton.type = 'button';
+    addRowButton.textContent = '+ 行';
+    addRowButton.setAttribute('aria-label', '添加表格行');
+    addRowButton.addEventListener('click', (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      this.addRow(view);
+    });
+    const addColumnButton = document.createElement('button');
+    addColumnButton.type = 'button';
+    addColumnButton.textContent = '+ 列';
+    addColumnButton.setAttribute('aria-label', '添加表格列');
+    addColumnButton.addEventListener('click', (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      this.addColumn(view);
+    });
+    const removeColumnButton = document.createElement('button');
+    removeColumnButton.type = 'button';
+    removeColumnButton.textContent = '- 列';
+    removeColumnButton.setAttribute('aria-label', '删除表格列');
+    removeColumnButton.addEventListener('click', (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      this.removeColumn(view);
+    });
+    toolbar.append(addRowButton, addColumnButton, removeColumnButton);
+    wrapper.appendChild(toolbar);
+
     const table = document.createElement('table');
     const [header = [], ...bodyRows] = this.rows;
 
     const thead = document.createElement('thead');
     const headerRow = document.createElement('tr');
-    for (const cell of header) {
+    header.forEach((cell, columnIndex) => {
       const th = document.createElement('th');
-      th.textContent = cell;
+      th.appendChild(this.cellInput(view, 0, columnIndex, cell, 'header'));
       headerRow.appendChild(th);
-    }
+    });
     thead.appendChild(headerRow);
     table.appendChild(thead);
 
     const tbody = document.createElement('tbody');
-    for (const row of bodyRows) {
+    bodyRows.forEach((row, bodyRowIndex) => {
       const tr = document.createElement('tr');
-      for (const cell of row) {
+      const rowIndex = bodyRowIndex + 1;
+      for (let columnIndex = 0; columnIndex < header.length; columnIndex += 1) {
         const td = document.createElement('td');
-        td.textContent = cell;
+        td.appendChild(this.cellInput(view, rowIndex, columnIndex, row[columnIndex] ?? '', 'body'));
         tr.appendChild(td);
       }
       tbody.appendChild(tr);
-    }
+    });
     table.appendChild(tbody);
     wrapper.appendChild(table);
     return wrapper;
+  }
+
+  private cellInput(view: EditorView, rowIndex: number, columnIndex: number, value: string, kind: 'header' | 'body') {
+    const input = document.createElement('input');
+    input.className = 'cm-md-table-cell-input';
+    input.value = value;
+    input.setAttribute(
+      'aria-label',
+      kind === 'header' ? `编辑表格表头第 ${columnIndex + 1} 列` : `编辑表格第 ${rowIndex} 行第 ${columnIndex + 1} 列`,
+    );
+    input.addEventListener('input', (event) => {
+      const nextValue = event.currentTarget instanceof HTMLInputElement ? event.currentTarget.value : '';
+      this.replaceTable(view, withEditedTableCell(this.rows, rowIndex, columnIndex, nextValue));
+    });
+    input.addEventListener('keydown', (event) => {
+      event.stopPropagation();
+    });
+    return input;
   }
 
   ignoreEvent() {
@@ -536,6 +636,7 @@ function markdownTableBlocks(view: EditorView, codeBlocks: FencedCodeBlock[]): M
     const separatorLine = view.state.doc.line(lineNumber + 1).text;
     if (!isTableRow(headerLine) || !isTableSeparator(separatorLine)) continue;
 
+    const headerLineRef = view.state.doc.line(lineNumber);
     let endLine = lineNumber + 1;
     const rows = [splitTableRow(headerLine)];
     for (let bodyLineNumber = lineNumber + 2; bodyLineNumber <= view.state.doc.lines; bodyLineNumber += 1) {
@@ -544,7 +645,8 @@ function markdownTableBlocks(view: EditorView, codeBlocks: FencedCodeBlock[]): M
       rows.push(splitTableRow(bodyLine));
       endLine = bodyLineNumber;
     }
-    blocks.push({ startLine: lineNumber, endLine, rows });
+    const endLineRef = view.state.doc.line(endLine);
+    blocks.push({ startLine: lineNumber, endLine, from: headerLineRef.from, to: endLineRef.to, rows });
     lineNumber = endLine;
   }
   return blocks;
@@ -677,7 +779,7 @@ function buildLivePreviewDecorations(view: EditorView) {
           line.to,
           Decoration.widget({
             side: 1,
-            widget: new TablePreviewWidget(tableBlock.rows),
+            widget: new TablePreviewWidget(tableBlock.rows, tableBlock.from, tableBlock.to),
           }),
         );
       }

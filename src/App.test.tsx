@@ -495,7 +495,7 @@ describe('App welcome affordance', () => {
     expect(document.querySelectorAll('.cm-md-list-marker.cm-md-inactive-marker')).toHaveLength(2);
   });
 
-  it('renders inactive Markdown tables as a preview table while preserving active table source editing', async () => {
+  it('edits rendered Markdown table cells and row/column controls directly like Obsidian', async () => {
     render(<App />);
 
     fireEvent.click(screen.getByRole('button', { name: '编辑' }));
@@ -503,7 +503,7 @@ describe('App welcome affordance', () => {
     const editorContent = await screen.findByRole('textbox', { name: 'Markdown 编辑器' });
     const editorRoot = editorContent.closest('.cm-editor') as (HTMLElement & {
       __markdownCodeMirrorView?: {
-        state: { doc: { length: number; line(number: number): { from: number; text: string } } };
+        state: { doc: { length: number; line(number: number): { from: number; text: string }; toString(): string } };
         dispatch(spec: { changes?: { from: number; to?: number; insert: string }; selection?: { anchor: number } }): void;
       };
     }) | null;
@@ -520,18 +520,21 @@ describe('App welcome affordance', () => {
     const paragraphLine = view.state.doc.line(6);
     view.dispatch({ selection: { anchor: paragraphLine.from } });
 
-    await waitFor(() => expect(document.querySelector('.cm-md-active-line')).toHaveTextContent('Plain paragraph'));
+    const adaCell = await screen.findByRole('textbox', { name: '编辑表格第 1 行第 1 列' });
     expect(document.querySelectorAll('.cm-md-table-preview')).toHaveLength(1);
-    expect(document.querySelector('.cm-md-table-preview')).toHaveTextContent('Ada');
-    expect(document.querySelectorAll('.cm-md-table-block.cm-md-table-block-inactive')).toHaveLength(4);
-    expect(document.querySelectorAll('.cm-md-table-hidden-source')).toHaveLength(4);
+    fireEvent.input(adaCell, { target: { value: 'Grace' } });
 
-    const bodyLine = view.state.doc.line(3);
-    view.dispatch({ selection: { anchor: bodyLine.from + bodyLine.text.indexOf('Ada') } });
+    await waitFor(() => expect(view.state.doc.toString()).toContain('| Grace | Engineer |'));
+    expect(screen.getByText('未保存')).toBeVisible();
 
-    await waitFor(() => expect(document.querySelector('.cm-md-active-line')).toHaveClass('cm-md-table-block-active'));
-    expect(document.querySelectorAll('.cm-md-table-preview')).toHaveLength(0);
-    expect(document.querySelectorAll('.cm-md-table-block.cm-md-table-block-active')).toHaveLength(4);
+    fireEvent.click(screen.getByRole('button', { name: '添加表格行' }));
+    await waitFor(() => expect(view.state.doc.toString()).toContain('|  |  |'));
+
+    fireEvent.click(screen.getByRole('button', { name: '添加表格列' }));
+    await waitFor(() => expect(view.state.doc.toString()).toContain('| Name | Role |  |'));
+
+    fireEvent.click(screen.getByRole('button', { name: '删除表格列' }));
+    await waitFor(() => expect(view.state.doc.toString()).toContain('| Name | Role |'));
   });
 
   it('treats fenced code as one Live Preview block that collapses outside the cursor block', async () => {
