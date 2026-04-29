@@ -1560,3 +1560,65 @@ npm run tauri:build
 ### 下一步
 - 继续验证 checkbox toggle 与 undo/redo、键盘导航、保存后的磁盘持久化在真实 macOS App 中的交互体验。
 - 后续推进链接预览、图片本地路径安全显示策略，以及表格 cell-level editing。
+
+## 2026-04-29 09:06 CST — P0 checkbox toggle immediate-save hardening
+
+### 背景
+上一轮 checkbox widget 已能切换底层 Markdown，但 P0 真实写作体验里还有一个高风险时序：用户勾选任务后立刻按 `Cmd+S`。如果保存逻辑只读取 React 尚未刷新完成的 `draftContent` / `isDirty` 闭包，就可能误判“没有需要保存的修改”，导致 checkbox toggle 没有持久化到磁盘。
+
+### 实现
+- 采用 TDD：先新增 `saves the latest checkbox toggle even when Cmd+S follows the click immediately`，模拟本地文件打开、进入 CodeMirror 编辑、非当前行点击 checkbox 后立刻触发 `Cmd+S`。
+- RED：测试初次失败，`save_markdown_file` 没有被调用，UI 显示“没有需要保存的修改”；根因是 `handleSave` 读到的是 checkbox click 之前的 `isDirty=false` / stale draft 闭包。
+- 在 `ReaderApp` 中增加同步 ref：
+  - `draftContentRef` 保存最新编辑文本；
+  - `isDirtyRef` 保存最新 dirty 状态；
+  - `isSavingRef` 阻止重复保存。
+- 新增 `updateDraftContent`，让 CodeMirror `onChange` 与 source textarea `onChange` 在 setState 之前同步更新 refs。
+- `handleSave` 改为从 refs 读取最新 draft/dirty，即使 `Cmd+S` 紧跟 CodeMirror widget click，也会保存最新 Markdown。
+- `loadDocument` 与保存成功路径同步重置 refs，避免切换文件或保存后留下旧 dirty 状态。
+
+### 验证
+- Targeted RED/GREEN：
+  ```bash
+  npm run test -- src/App.test.tsx -t "saves the latest checkbox toggle"
+  ```
+  结果：新增测试从预期失败变为通过。
+- P0 相关 targeted 测试通过：
+  ```bash
+  npm run test -- src/App.test.tsx -t "checkbox|CodeMirror editor"
+  ```
+  结果：3 个相关测试通过。
+- 前端完整验证通过：
+  ```bash
+  npm run check
+  npm run test
+  npm run build
+  ```
+  结果：16 个 test files 通过，51 个 tests 通过。
+- 兼容扫描通过：
+  ```text
+  bad_tokens= []
+  ```
+- Rust/Tauri 验证通过：
+  ```bash
+  rustup default stable
+  cargo +stable fmt --manifest-path src-tauri/Cargo.toml --check
+  cargo +stable test --manifest-path src-tauri/Cargo.toml
+  cargo +stable check --manifest-path src-tauri/Cargo.toml
+  cargo +stable clippy --manifest-path src-tauri/Cargo.toml -- -D warnings
+  npm run tauri:build
+  ```
+  结果：Rust 8 tests 通过，macOS `.app` 打包通过。
+- Native launch smoke：
+  ```bash
+  open -n -a "$PWD/src-tauri/target/release/bundle/macos/MarkdownPreview.app" /tmp/markdownpreview-p0-native.md
+  ```
+  结果：`markdown-preview` 进程成功启动；当前自动化会话的 Accessibility 窗口计数返回 0，因此本轮只记录 native launch smoke，不声称已完成截图级原生交互验证。
+- 打包产物：
+  ```text
+  /Users/zuiyou/github/MarkdownPreview/src-tauri/target/release/bundle/macos/MarkdownPreview.app
+  ```
+
+### 下一步
+- 继续做 P0 的原生交互层验证：checkbox toggle 后真实 `Cmd+S`、磁盘读回、undo/redo、键盘导航与截图证据。
+- 后续推进链接预览、图片本地路径安全显示策略，以及表格 cell-level editing。

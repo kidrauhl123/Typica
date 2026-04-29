@@ -468,6 +468,66 @@ describe('App welcome affordance', () => {
     expect(screen.queryByRole('checkbox', { name: 'Draft task' })).not.toBeInTheDocument();
   });
 
+  it('saves the latest checkbox toggle even when Cmd+S follows the click immediately', async () => {
+    (window as Window & { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__ = {};
+    invokeMock.mockImplementation((command: string, args?: Record<string, unknown>) => {
+      if (command === 'take_pending_opened_markdown_file') {
+        return Promise.resolve({
+          path: '/Users/zuiyou/notes/tasks.md',
+          fileName: 'tasks.md',
+          baseDir: '/Users/zuiyou/notes',
+          content: '- [ ] Draft task\n- [x] Done task\n\nPlain paragraph',
+          modifiedAtMs: 100,
+          isSample: false,
+        });
+      }
+      if (command === 'save_markdown_file') {
+        return Promise.resolve({
+          path: args?.path,
+          fileName: 'tasks.md',
+          baseDir: '/Users/zuiyou/notes',
+          content: args?.content,
+          modifiedAtMs: 200,
+          isSample: false,
+        });
+      }
+      return Promise.resolve(null);
+    });
+
+    render(<App />);
+    expect(await screen.findByText('Plain paragraph')).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: '编辑' }));
+
+    const editorContent = await screen.findByRole('textbox', { name: 'Markdown 编辑器' });
+    const editorRoot = editorContent.closest('.cm-editor') as (HTMLElement & {
+      __markdownCodeMirrorView?: {
+        state: {
+          doc: {
+            length: number;
+            toString(): string;
+            line(number: number): { from: number; text: string };
+          };
+        };
+        dispatch(spec: { changes?: { from: number; to?: number; insert: string }; selection?: { anchor: number } }): void;
+      };
+    }) | null;
+    const view = editorRoot!.__markdownCodeMirrorView!;
+    const plainLine = view.state.doc.line(4);
+    view.dispatch({ selection: { anchor: plainLine.from } });
+
+    const draftCheckbox = await screen.findByRole('checkbox', { name: 'Draft task' });
+    draftCheckbox.click();
+    fireEvent.keyDown(window, { key: 's', metaKey: true });
+
+    await waitFor(() =>
+      expect(invokeMock).toHaveBeenCalledWith('save_markdown_file', {
+        path: '/Users/zuiyou/notes/tasks.md',
+        content: '- [x] Draft task\n- [x] Done task\n\nPlain paragraph',
+      }),
+    );
+    expect(view.state.doc.toString()).toContain('- [x] Draft task');
+  });
+
   it('auto-refreshes the current native document when the source file changes', async () => {
     (window as Window & { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__ = {};
     window.__MARKDOWN_PREVIEW_REFRESH_INTERVAL_MS__ = 20;

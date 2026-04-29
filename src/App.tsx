@@ -122,6 +122,9 @@ function ReaderApp() {
   const [draftContent, setDraftContent] = useState(sampleDocument.content);
   const [isDirty, setIsDirty] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+  const draftContentRef = useRef(sampleDocument.content);
+  const isDirtyRef = useRef(false);
+  const isSavingRef = useRef(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [searchMatchCount, setSearchMatchCount] = useState(0);
@@ -142,12 +145,25 @@ function ReaderApp() {
     setError(event instanceof Error ? event.message : String(event));
   }, []);
 
+  const updateDraftContent = useCallback(
+    (nextContent: string) => {
+      const nextDirty = nextContent !== document.content;
+      draftContentRef.current = nextContent;
+      isDirtyRef.current = nextDirty;
+      setDraftContent(nextContent);
+      setIsDirty(nextDirty);
+    },
+    [document.content],
+  );
+
   const loadDocument = useCallback(
     (
       nextDocument: MarkdownDocument,
       options: { scrollToTop?: boolean; announceRefresh?: boolean } = {},
     ) => {
       setDocument(nextDocument);
+      draftContentRef.current = nextDocument.content;
+      isDirtyRef.current = false;
       setDraftContent(nextDocument.content);
       setIsDirty(false);
       setMode('read');
@@ -206,8 +222,10 @@ function ReaderApp() {
   }, []);
 
   const handleSave = useCallback(async () => {
-    if (isSaving) return;
-    if (!isDirty) {
+    if (isSavingRef.current) return;
+    const latestDraftContent = draftContentRef.current;
+    const latestDirty = isDirtyRef.current || latestDraftContent !== document.content;
+    if (!latestDirty) {
       showStatus('没有需要保存的修改');
       return;
     }
@@ -216,11 +234,14 @@ function ReaderApp() {
       return;
     }
 
+    isSavingRef.current = true;
     setIsSaving(true);
     setError(null);
     try {
-      const savedDocument = await saveMarkdownFile(document.path, draftContent);
+      const savedDocument = await saveMarkdownFile(document.path, latestDraftContent);
       setDocument(savedDocument);
+      draftContentRef.current = savedDocument.content;
+      isDirtyRef.current = false;
       setDraftContent(savedDocument.content);
       setIsDirty(false);
       setRecentFiles(addRecentMarkdownFile(savedDocument));
@@ -228,9 +249,10 @@ function ReaderApp() {
     } catch (event) {
       showError(event);
     } finally {
+      isSavingRef.current = false;
       setIsSaving(false);
     }
-  }, [document.isSample, document.path, draftContent, isDirty, isSaving, showError, showStatus]);
+  }, [document.content, document.isSample, document.path, showError, showStatus]);
 
   const navigateSearch = useCallback(
     (direction: 1 | -1) => {
@@ -620,10 +642,7 @@ function ReaderApp() {
               aria-label="Markdown 源码"
               value={draftContent}
               spellCheck={false}
-              onChange={(event) => {
-                setDraftContent(event.target.value);
-                setIsDirty(event.target.value !== document.content);
-              }}
+              onChange={(event) => updateDraftContent(event.target.value)}
             />
           </section>
         ) : (
@@ -631,10 +650,7 @@ function ReaderApp() {
             {mode === 'edit' ? (
               <MarkdownCodeMirrorEditor
                 content={draftContent}
-                onChange={(nextContent) => {
-                  setDraftContent(nextContent);
-                  setIsDirty(nextContent !== document.content);
-                }}
+                onChange={updateDraftContent}
               />
             ) : (
               <MarkdownRenderer content={document.content} baseDir={document.baseDir} theme={theme} articleRef={articleRef} />
