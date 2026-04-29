@@ -127,6 +127,20 @@ class TaskCheckboxWidget extends WidgetType {
     button.textContent = checked ? '✓' : '';
   }
 
+  private toggle(view: EditorView, button: HTMLButtonElement) {
+    const checked = button.dataset.checked === 'true';
+    const nextChecked = !checked;
+    this.updateButtonState(button, nextChecked);
+    view.dispatch({
+      changes: {
+        from: this.from,
+        to: this.to,
+        insert: checked ? '[ ]' : '[x]',
+      },
+    });
+    view.focus();
+  }
+
   toDOM(view: EditorView) {
     const button = document.createElement('button');
     button.type = 'button';
@@ -144,17 +158,13 @@ class TaskCheckboxWidget extends WidgetType {
     button.addEventListener('click', (event) => {
       event.preventDefault();
       event.stopPropagation();
-      const checked = button.dataset.checked === 'true';
-      const nextChecked = !checked;
-      this.updateButtonState(button, nextChecked);
-      view.dispatch({
-        changes: {
-          from: this.from,
-          to: this.to,
-          insert: checked ? '[ ]' : '[x]',
-        },
-      });
-      view.focus();
+      this.toggle(view, button);
+    });
+    button.addEventListener('keydown', (event) => {
+      if (event.key !== ' ' && event.key !== 'Enter') return;
+      event.preventDefault();
+      event.stopPropagation();
+      this.toggle(view, button);
     });
     return button;
   }

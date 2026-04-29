@@ -1627,3 +1627,51 @@ npm run tauri:build
 ### 下一步
 - 继续做 P0 的原生交互层验证：checkbox toggle 后真实 `Cmd+S`、磁盘读回、键盘导航与截图证据。
 - 后续推进链接预览、图片本地路径安全显示策略，以及表格 cell-level editing。
+
+## 2026-04-29 09:37 CST — P0 checkbox keyboard activation hardening
+
+### 背景
+继续推进 P0 原生交互层验证时，重新打包后的 macOS App 可以通过 `open -n -a ... /tmp/markdownpreview-p0-native.md` 启动，系统日志也显示 WebKit `didFinishLoadForFrame` / `didFinishDocumentLoadForFrame`。但当前自动化会话处于 macOS 锁屏/登录界面，`screencapture` 只能捕获锁屏画面，Accessibility 对 `markdown-preview` 返回窗口数 0。因此本轮不声称完成真实 GUI 点击/截图级验证，改为先补一个可自动化且直接影响原生键盘可用性的 P0 回归：非当前行 task checkbox 必须能通过键盘激活。
+
+### 实现
+- 采用 TDD：新增 `toggles inactive task checkbox widgets from the keyboard`。
+- RED：测试初次失败；焦点放到 `Draft task` checkbox 后按 Space，底层 CodeMirror doc 仍是 `- [ ] Draft task`，说明当前 widget 只处理 mouse click，键盘激活没有进入同一条 Markdown 更新路径。
+- 将 checkbox widget 的切换逻辑提取为 `TaskCheckboxWidget.toggle(view, button)`，click 与 keyboard activation 共用同一条 CodeMirror `dispatch` 路径。
+- 为 checkbox widget 增加 `keydown` 监听：Space / Enter 会 `preventDefault`、`stopPropagation`，更新 `[ ]` / `[x]`，然后把焦点还给 CodeMirror editor，避免键盘用户切换 checkbox 后留在小控件上。
+
+### 验证
+- Targeted RED/GREEN：
+  ```bash
+  npm run test -- src/App.test.tsx -t "keyboard|checkbox"
+  ```
+  结果：新增键盘测试先失败，修复后与 checkbox click / undo-redo / immediate-save 共 4 个 targeted tests 全部通过。
+- 前端完整验证通过：
+  ```bash
+  npm run check
+  npm run test
+  npm run build
+  ```
+  结果：16 个 test files 通过，53 个 tests 通过。
+- 兼容扫描通过：
+  ```text
+  bad_tokens= []
+  ```
+- Rust/Tauri 验证通过：
+  ```bash
+  rustup default stable
+  cargo +stable fmt --manifest-path src-tauri/Cargo.toml --check
+  cargo +stable test --manifest-path src-tauri/Cargo.toml
+  cargo +stable check --manifest-path src-tauri/Cargo.toml
+  cargo +stable clippy --manifest-path src-tauri/Cargo.toml -- -D warnings
+  npm run tauri:build
+  ```
+  结果：Rust 8 tests 通过，macOS `.app` 打包通过。
+- Native launch smoke：
+  ```bash
+  open -n -a "$PWD/src-tauri/target/release/bundle/macos/MarkdownPreview.app" /tmp/markdownpreview-p0-native.md
+  ```
+  结果：`markdown-preview` 进程成功启动，系统日志显示 WebKit 文档加载完成；截图证据显示当前会话停留在 macOS 锁屏界面，因此真实 GUI 交互验证仍待在解锁显示会话中补做。
+
+### 下一步
+- 在解锁/可截图的 macOS 会话中继续 P0 原生验证：真实 checkbox click、Space/Enter 键盘激活、立即 `Cmd+S`、磁盘读回、undo/redo 与截图证据。
+- 如果原生 GUI 验证发现问题，继续按 TDD 补回归测试、最小修复、完整验证并提交。

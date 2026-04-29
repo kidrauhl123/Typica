@@ -469,6 +469,47 @@ describe('App welcome affordance', () => {
     expect(screen.queryByRole('checkbox', { name: 'Draft task' })).not.toBeInTheDocument();
   });
 
+  it('toggles inactive task checkbox widgets from the keyboard', async () => {
+    render(<App />);
+
+    fireEvent.click(screen.getByRole('button', { name: '编辑' }));
+
+    const editorContent = await screen.findByRole('textbox', { name: 'Markdown 编辑器' });
+    const editorRoot = editorContent.closest('.cm-editor') as (HTMLElement & {
+      __markdownCodeMirrorView?: {
+        state: {
+          doc: {
+            length: number;
+            toString(): string;
+            line(number: number): { from: number; text: string };
+          };
+        };
+        dispatch(spec: { changes?: { from: number; to?: number; insert: string }; selection?: { anchor: number } }): void;
+      };
+    }) | null;
+    const view = editorRoot!.__markdownCodeMirrorView!;
+    view.dispatch({
+      changes: {
+        from: 0,
+        to: view.state.doc.length,
+        insert: '- [ ] Draft task\n- [x] Done task\nPlain paragraph',
+      },
+    });
+
+    const plainLine = view.state.doc.line(3);
+    view.dispatch({ selection: { anchor: plainLine.from } });
+
+    const draftCheckbox = await screen.findByRole('checkbox', { name: 'Draft task' });
+    draftCheckbox.focus();
+    expect(draftCheckbox).toHaveFocus();
+
+    fireEvent.keyDown(draftCheckbox, { key: ' ', code: 'Space' });
+
+    await waitFor(() => expect(view.state.doc.toString()).toContain('- [x] Draft task'));
+    await waitFor(() => expect(screen.getByText('未保存')).toBeVisible());
+    await waitFor(() => expect(editorContent).toHaveFocus());
+  });
+
   it('keeps task checkbox toggles in CodeMirror undo and redo history', async () => {
     render(<App />);
 
