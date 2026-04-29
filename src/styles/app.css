@@ -794,6 +794,53 @@ button {
   color: var(--text-secondary);
 }
 
+.markdown-codemirror-host .cm-md-table-preview {
+  display: block;
+  overflow-x: auto;
+  margin: 1.6rem 0;
+  border: 1px solid var(--border-subtle);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--page-bg), transparent 4%);
+}
+
+.markdown-codemirror-host .cm-md-table-preview table {
+  width: 100%;
+  border-collapse: collapse;
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', sans-serif;
+  font-size: 0.94rem;
+  line-height: 1.55;
+}
+
+.markdown-codemirror-host .cm-md-table-preview th,
+.markdown-codemirror-host .cm-md-table-preview td {
+  border-bottom: 1px solid var(--border-subtle);
+  padding: 0.62rem 0.8rem;
+  text-align: left;
+}
+
+.markdown-codemirror-host .cm-md-table-preview th {
+  background: color-mix(in srgb, var(--accent), transparent 94%);
+  color: var(--text-primary);
+  font-weight: 700;
+}
+
+.markdown-codemirror-host .cm-md-table-hidden-source {
+  color: transparent;
+  font-size: 0;
+  line-height: 0;
+  opacity: 1;
+}
+
+.markdown-codemirror-host .cm-md-table-hidden-source .cm-md-table-preview {
+  color: var(--text-primary);
+  font-size: 1rem;
+  line-height: 1.55;
+}
+
+.markdown-codemirror-host .cm-md-table-block-active {
+  background: color-mix(in srgb, var(--accent), transparent 95%);
+}
+
 .markdown-codemirror-host .cm-md-code-fence {
   color: color-mix(in srgb, var(--accent-strong), transparent 8%);
 }

@@ -427,6 +427,76 @@ type FencedCodeBlock = {
   endLine: number;
 };
 
+type MarkdownTableBlock = {
+  startLine: number;
+  endLine: number;
+  rows: string[][];
+};
+
+function isTableRow(text: string) {
+  const trimmed = text.trim();
+  return trimmed.startsWith('|') && trimmed.endsWith('|') && trimmed.includes('|');
+}
+
+function isTableSeparator(text: string) {
+  const cells = splitTableRow(text);
+  return cells.length > 0 && cells.every((cell) => /^:?-{3,}:?$/.test(cell.trim()));
+}
+
+function splitTableRow(text: string) {
+  return text
+    .trim()
+    .replace(/^\|/, '')
+    .replace(/\|$/, '')
+    .split('|')
+    .map((cell) => cell.trim());
+}
+
+class TablePreviewWidget extends WidgetType {
+  constructor(private readonly rows: string[][]) {
+    super();
+  }
+
+  eq(other: TablePreviewWidget) {
+    return JSON.stringify(other.rows) === JSON.stringify(this.rows);
+  }
+
+  toDOM() {
+    const wrapper = document.createElement('span');
+    wrapper.className = 'cm-md-table-preview';
+    const table = document.createElement('table');
+    const [header = [], ...bodyRows] = this.rows;
+
+    const thead = document.createElement('thead');
+    const headerRow = document.createElement('tr');
+    for (const cell of header) {
+      const th = document.createElement('th');
+      th.textContent = cell;
+      headerRow.appendChild(th);
+    }
+    thead.appendChild(headerRow);
+    table.appendChild(thead);
+
+    const tbody = document.createElement('tbody');
+    for (const row of bodyRows) {
+      const tr = document.createElement('tr');
+      for (const cell of row) {
+        const td = document.createElement('td');
+        td.textContent = cell;
+        tr.appendChild(td);
+      }
+      tbody.appendChild(tr);
+    }
+    table.appendChild(tbody);
+    wrapper.appendChild(table);
+    return wrapper;
+  }
+
+  ignoreEvent() {
+    return true;
+  }
+}
+
 function fencedCodeBlocks(view: EditorView): FencedCodeBlock[] {
   const blocks: FencedCodeBlock[] = [];
   let openBlock: { startLine: number; marker: string } | null = null;
@@ -458,6 +528,32 @@ function codeBlockForLine(lineNumber: number, blocks: FencedCodeBlock[]) {
   return blocks.find((block) => lineNumber >= block.startLine && lineNumber <= block.endLine) ?? null;
 }
 
+function markdownTableBlocks(view: EditorView, codeBlocks: FencedCodeBlock[]): MarkdownTableBlock[] {
+  const blocks: MarkdownTableBlock[] = [];
+  for (let lineNumber = 1; lineNumber <= view.state.doc.lines - 1; lineNumber += 1) {
+    if (codeBlockForLine(lineNumber, codeBlocks)) continue;
+    const headerLine = view.state.doc.line(lineNumber).text;
+    const separatorLine = view.state.doc.line(lineNumber + 1).text;
+    if (!isTableRow(headerLine) || !isTableSeparator(separatorLine)) continue;
+
+    let endLine = lineNumber + 1;
+    const rows = [splitTableRow(headerLine)];
+    for (let bodyLineNumber = lineNumber + 2; bodyLineNumber <= view.state.doc.lines; bodyLineNumber += 1) {
+      const bodyLine = view.state.doc.line(bodyLineNumber).text;
+      if (!isTableRow(bodyLine)) break;
+      rows.push(splitTableRow(bodyLine));
+      endLine = bodyLineNumber;
+    }
+    blocks.push({ startLine: lineNumber, endLine, rows });
+    lineNumber = endLine;
+  }
+  return blocks;
+}
+
+function tableBlockForLine(lineNumber: number, blocks: MarkdownTableBlock[]) {
+  return blocks.find((block) => lineNumber >= block.startLine && lineNumber <= block.endLine) ?? null;
+}
+
 function cursorIsInsideRange(cursorOffset: number, range: { from?: number; to?: number }) {
   if (range.from === undefined || range.to === undefined) return false;
   return cursorOffset >= range.from && cursorOffset <= range.to;
@@ -471,6 +567,8 @@ function buildLivePreviewDecorations(view: EditorView) {
   const activeLineCursorOffset = activeSelectionHead - activeLine.from;
   const codeBlocks = fencedCodeBlocks(view);
   const activeCodeBlock = codeBlockForLine(activeLineNumber, codeBlocks);
+  const tableBlocks = markdownTableBlocks(view, codeBlocks);
+  const activeTableBlock = tableBlockForLine(activeLineNumber, tableBlocks);
 
   for (const { from, to } of view.visibleRanges) {
     for (let position = from; position <= to; ) {
@@ -486,6 +584,16 @@ function buildLivePreviewDecorations(view: EditorView) {
           'cm-md-code-block',
           isFenceLine ? 'cm-md-code-fence-marker' : 'cm-md-code-block-body',
           isActiveCodeBlock ? 'cm-md-code-block-active' : 'cm-md-code-block-inactive',
+        );
+      }
+      const tableBlock = tableBlockForLine(line.number, tableBlocks);
+      if (tableBlock) {
+        const isActiveTableBlock = activeTableBlock === tableBlock;
+        classes = classes.filter((className) => className !== 'cm-md-paragraph');
+        classes.push(
+          'cm-md-table-block',
+          isActiveTableBlock ? 'cm-md-table-block-active' : 'cm-md-table-block-inactive',
+          isActiveTableBlock ? 'cm-md-table-visible-source' : 'cm-md-table-hidden-source',
         );
       }
       if (isActiveLine) classes.push('cm-md-active-line');
@@ -560,6 +668,17 @@ function buildLivePreviewDecorations(view: EditorView) {
           line.from + inlineRange.from,
           line.from + inlineRange.to,
           Decoration.mark({ class: className }),
+        );
+      }
+
+      if (tableBlock && activeTableBlock !== tableBlock && line.number === tableBlock.startLine) {
+        builder.add(
+          line.to,
+          line.to,
+          Decoration.widget({
+            side: 1,
+            widget: new TablePreviewWidget(tableBlock.rows),
+          }),
         );
       }
 

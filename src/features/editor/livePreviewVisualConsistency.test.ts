@@ -50,6 +50,16 @@ describe('CodeMirror Live Preview visual consistency', () => {
     expect(appCss).toContain('.markdown-codemirror-host .cm-md-list-marker.cm-md-inactive-marker {\n  font-size: 0;\n  opacity: 0;\n}');
   });
 
+  it('styles inactive tables as rendered table cards while active tables remain source-editable', () => {
+    const appCss = readCss('app.css');
+
+    expect(appCss).toContain('.markdown-codemirror-host .cm-md-table-preview {\n  display: block;\n  overflow-x: auto;\n  margin: 1.6rem 0;\n  border: 1px solid var(--border-subtle);\n  border-radius: 14px;\n  background: color-mix(in srgb, var(--page-bg), transparent 4%);\n}');
+    expect(appCss).toContain('.markdown-codemirror-host .cm-md-table-preview table {\n  width: 100%;\n  border-collapse: collapse;\n  font-family: -apple-system, BlinkMacSystemFont, \'SF Pro Text\', \'PingFang SC\', sans-serif;\n  font-size: 0.94rem;\n  line-height: 1.55;\n}');
+    expect(appCss).toContain('.markdown-codemirror-host .cm-md-table-hidden-source {\n  color: transparent;\n  font-size: 0;\n  line-height: 0;\n  opacity: 1;\n}');
+    expect(appCss).toContain('.markdown-codemirror-host .cm-md-table-hidden-source .cm-md-table-preview {\n  color: var(--text-primary);\n  font-size: 1rem;\n  line-height: 1.55;\n}');
+    expect(appCss).toContain('.markdown-codemirror-host .cm-md-table-block-active {\n  background: color-mix(in srgb, var(--accent), transparent 95%);\n}');
+  });
+
   it('styles inactive fenced code blocks as rendered code cards while active blocks remain editable', () => {
     const appCss = readCss('app.css');
 

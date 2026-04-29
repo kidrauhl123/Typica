@@ -2143,3 +2143,18 @@ git diff --check
   - 验证通过：`npm run check`、`npm run test`、`npm run build`、`cargo test --manifest-path src-tauri/Cargo.toml`、`git diff --check`。
 - 结果：前端 17 个测试文件 / 65 个测试通过，Rust 11 个测试通过。
 - 后续：列表还可以继续增强任务 checkbox 与普通 list marker 的组合、多级列表更精细的缩进/marker 样式，以及有序列表数字连续性。
+
+## 2026-04-29 21:33 CST — Live Preview 表格 inactive preview
+
+- 目标：继续推进 Obsidian-like Live Preview，让 Markdown 表格在光标不在表格块内时显示为接近阅读态的表格，而不是多行 `|` 源码。
+- 实现：
+  - 新增 Markdown table block 识别：以表头行 + separator 行为起点，收集连续表格行，并跳过 fenced code block 内部。
+  - 光标不在表格块内时，隐藏整块表格源码行，并插入 `cm-md-table-preview` 表格 widget。
+  - 光标进入表格任意行时，整个表格块恢复源码编辑状态，并标记为 active table block。
+  - CSS 增加 inactive 表格 preview 的边框、圆角、表头、单元格间距和 active source 背景规则。
+- 测试：
+  - 新增 App 行为回归测试，验证 inactive 表格显示 preview、源码行隐藏，active 表格恢复源码编辑。
+  - 新增 Live Preview CSS 回归测试，锁定 inactive table card 与 active table source 样式。
+  - 验证通过：`npm run check`、`npm run test`、`npm run build`、`cargo test --manifest-path src-tauri/Cargo.toml`、`git diff --check`。
+- 结果：前端 17 个测试文件 / 67 个测试通过，Rust 11 个测试通过。
+- 后续：表格 preview 目前先覆盖基础 pipe table；后续可继续增强对齐符号 `:---:` 的居中/右对齐、表格内 inline Markdown 渲染、以及复杂表格编辑时的当前单元格体验。

@@ -495,6 +495,45 @@ describe('App welcome affordance', () => {
     expect(document.querySelectorAll('.cm-md-list-marker.cm-md-inactive-marker')).toHaveLength(2);
   });
 
+  it('renders inactive Markdown tables as a preview table while preserving active table source editing', async () => {
+    render(<App />);
+
+    fireEvent.click(screen.getByRole('button', { name: '编辑' }));
+
+    const editorContent = await screen.findByRole('textbox', { name: 'Markdown 编辑器' });
+    const editorRoot = editorContent.closest('.cm-editor') as (HTMLElement & {
+      __markdownCodeMirrorView?: {
+        state: { doc: { length: number; line(number: number): { from: number; text: string } } };
+        dispatch(spec: { changes?: { from: number; to?: number; insert: string }; selection?: { anchor: number } }): void;
+      };
+    }) | null;
+    const view = editorRoot!.__markdownCodeMirrorView!;
+
+    view.dispatch({
+      changes: {
+        from: 0,
+        to: view.state.doc.length,
+        insert: '| Name | Role |\n| --- | --- |\n| Ada | Engineer |\n| Lin | Designer |\n\nPlain paragraph',
+      },
+    });
+
+    const paragraphLine = view.state.doc.line(6);
+    view.dispatch({ selection: { anchor: paragraphLine.from } });
+
+    await waitFor(() => expect(document.querySelector('.cm-md-active-line')).toHaveTextContent('Plain paragraph'));
+    expect(document.querySelectorAll('.cm-md-table-preview')).toHaveLength(1);
+    expect(document.querySelector('.cm-md-table-preview')).toHaveTextContent('Ada');
+    expect(document.querySelectorAll('.cm-md-table-block.cm-md-table-block-inactive')).toHaveLength(4);
+    expect(document.querySelectorAll('.cm-md-table-hidden-source')).toHaveLength(4);
+
+    const bodyLine = view.state.doc.line(3);
+    view.dispatch({ selection: { anchor: bodyLine.from + bodyLine.text.indexOf('Ada') } });
+
+    await waitFor(() => expect(document.querySelector('.cm-md-active-line')).toHaveClass('cm-md-table-block-active'));
+    expect(document.querySelectorAll('.cm-md-table-preview')).toHaveLength(0);
+    expect(document.querySelectorAll('.cm-md-table-block.cm-md-table-block-active')).toHaveLength(4);
+  });
+
   it('treats fenced code as one Live Preview block that collapses outside the cursor block', async () => {
     render(<App />);
 
