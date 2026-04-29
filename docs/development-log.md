@@ -1858,3 +1858,92 @@ f21d9058ce08973523ded853039311c1731bc1b4742563749b480fbdcc0830bf
 当前机器没有可用 GitHub 认证：未检测到 `gh`、`GITHUB_TOKEN`、GitHub credential helper 或可用 SSH 登录。因此源码推送、仓库创建和 GitHub Release 上传需要先补 GitHub 认证或提供目标远端。
 
 建议下一步：配置 GitHub token/SSH 后，推送当前 `main`，创建 `v0.1.0` release，并上传 `MarkdownPreview-0.1.0-macos.zip`。
+
+
+## 2026-04-29 16:40 CST — 正式命名为 Typica
+
+### 决策
+
+项目正式命名为 **Typica**。
+
+命名理由：
+
+- 比 `MD Reader` 更能覆盖当前已完成的阅读 + 轻编辑 + 保存能力。
+- 保留 type / typography / Typora-like 的排版气质。
+- 相比 `Linea`、`Mira`、`Vellum`、`Marka`、`MarkPad` 等候选，未发现强势 Markdown 桌面编辑器重名风险。
+- GitHub 目标仓库确定为 `https://github.com/kidrauhl123/Typica`。
+
+### 本轮改名范围
+
+- Tauri product name：`Typica`
+- macOS bundle identifier：`com.zuiyou.typica`
+- App window title：`Typica`
+- npm package name：`typica`
+- Cargo package/binary name：`typica`
+- README 中安装包和 App 名称更新为 Typica。
+
+### 注意
+
+历史开发日志中的 `MarkdownPreview` 保留为历史记录，不批量改写，以免破坏之前验证命令、截图路径和问题记录的可追溯性。
+
+
+## 2026-04-29 17:59 CST — Typica 改名构建验证
+
+### 已完成
+
+- 完成从 MarkdownPreview 到 Typica 的产品级改名。
+- 重新生成 Cargo lockfile，二进制名变为 `typica`。
+- 重新打包 macOS App：`Typica.app`。
+- 重新生成 GitHub Release 资产：`Typica-0.1.0-macos.zip`。
+
+### 验证
+
+已通过：
+
+```text
+npm run check
+npm run test
+npm run build
+cargo test --manifest-path src-tauri/Cargo.toml
+npm run tauri:build
+```
+
+测试结果：
+
+```text
+16 个前端测试文件通过
+57 个前端测试通过
+11 个 Rust 测试通过
+```
+
+打包产物：
+
+```text
+/Users/zuiyou/github/MarkdownPreview/src-tauri/target/release/bundle/macos/Typica.app
+/Users/zuiyou/github/MarkdownPreview/dist-release/Typica-0.1.0-macos.zip
+```
+
+Release zip SHA-256：
+
+```text
+2be33d0b09318e920aae9fae5b5e5d5a0f09b8b5e3d5dd469758263f1237fa93
+```
+
+Info.plist 确认：
+
+```text
+CFBundleName = Typica
+CFBundleIdentifier = com.zuiyou.typica
+CFBundleDocumentTypes 包含 md / markdown / mdown / mkd
+```
+
+真实 macOS App smoke：
+
+- 使用 `open -n -a Typica.app /tmp/typica-release-smoke.md` 打开测试文件。
+- 截图确认 macOS menu bar 显示 `Typica`，窗口标题显示 `Typica`。
+- App 内顶部显示 `typica-release-smoke.md`，正文显示 `Typica Smoke Works`。
+- 截图路径：
+
+```text
+/tmp/typica-release-smoke.png
+```

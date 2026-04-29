@@ -619,7 +619,7 @@ function ReaderApp() {
     >
       <header className={topChromeHidden ? 'top-bar is-hidden' : 'top-bar'} onFocusCapture={() => setTopChromeHidden(false)}>
         <div className="brand-block">
-          <span className="brand-mark">M</span>
+          <span className="brand-mark">T</span>
           <div>
             <strong>{document.fileName}</strong>
             <span>{documentSubtitle}</span>

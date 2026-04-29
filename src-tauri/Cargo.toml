@@ -1,7 +1,7 @@
 [package]
-name = "markdown-preview"
+name = "typica"
 version = "0.1.0"
-description = "A Typora-like lightweight Markdown reader"
+description = "A Typora-like lightweight Markdown reader and editor"
 authors = ["zuiyou"]
 edition = "2021"
 

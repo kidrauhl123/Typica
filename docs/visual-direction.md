@@ -2,7 +2,7 @@
 
 ## 核心目标
 
-MarkdownPreview 的视觉目标不是“渲染 Markdown”，而是：
+Typica 的视觉目标不是“渲染 Markdown”，而是：
 
 > 把普通 Markdown 文件自动排成一篇漂亮文章。
 

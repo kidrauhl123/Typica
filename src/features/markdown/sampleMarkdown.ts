@@ -1,4 +1,4 @@
-export const sampleMarkdown = `# MarkdownPreview
+export const sampleMarkdown = `# Typica
 
 > 打开 Markdown 后，它不该像一份原始文本；它应该像一篇已经排版好的文章。
 

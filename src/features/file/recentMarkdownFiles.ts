@@ -7,7 +7,7 @@ export type RecentMarkdownFile = {
   openedAt: number;
 };
 
-const RECENT_MARKDOWN_FILES_KEY = 'markdown-preview:recent-files';
+const RECENT_MARKDOWN_FILES_KEY = 'typica:recent-files';
 const MAX_RECENT_MARKDOWN_FILES = 8;
 
 function storageAvailable() {

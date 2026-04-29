@@ -1,8 +1,8 @@
-# MarkdownPreview 产品简报
+# Typica 产品简报
 
 ## 一句话
 
-MarkdownPreview 是一个 **Typora 式高颜值 Markdown 阅读器**：打开 `.md` 文件后，立刻获得漂亮、克制、沉浸、接近排版成品的阅读体验。
+Typica 是一个 **Typora 式高颜值 Markdown 阅读器**：打开 `.md` 文件后，立刻获得漂亮、克制、沉浸、接近排版成品的阅读体验。
 
 ## 重要修正
 
@@ -137,7 +137,7 @@ MarkdownPreview 是一个 **Typora 式高颜值 Markdown 阅读器**：打开 `.
 
 ## 待定问题
 
-- 产品名是否继续叫 MarkdownPreview，还是换一个更有审美感的名字
+- 正式产品名已定为 Typica
 - 第一套主题具体参考 Typora / Notion / Apple / Mintlify 哪一类
 - markdown-it vs unified/remark
 - 是否第一版就支持 Mermaid / KaTeX

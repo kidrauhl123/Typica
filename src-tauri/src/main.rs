@@ -176,7 +176,7 @@ fn handle_opened_urls(app: &tauri::AppHandle, urls: &[Url]) {
         Ok(None) => {
             let _ = app.emit(
                 "markdown-file-error",
-                "请用 MarkdownPreview 打开 .md、.markdown、.mdown 或 .mkd 文件",
+                "请用 Typica 打开 .md、.markdown、.mdown 或 .mkd 文件",
             );
         }
         Err(error) => {
@@ -353,7 +353,7 @@ pub fn run() {
             take_pending_opened_markdown_file
         ])
         .build(tauri::generate_context!())
-        .expect("error while building MarkdownPreview");
+        .expect("error while building Typica");
 
     app.run(|app, event| {
         if let RunEvent::Opened { urls } = event {
@@ -377,7 +377,7 @@ mod tests {
             .duration_since(UNIX_EPOCH)
             .expect("system clock should be after unix epoch")
             .as_nanos();
-        std::env::temp_dir().join(format!("markdown-preview-{suffix}-{file_name}"))
+        std::env::temp_dir().join(format!("typica-{suffix}-{file_name}"))
     }
 
     #[test]

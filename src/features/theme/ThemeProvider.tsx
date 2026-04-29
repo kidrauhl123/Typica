@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { ThemeName } from '../../shared/types';
 
-const storageKey = 'markdown-preview-theme';
+const storageKey = 'typica-theme';
 
 type ThemeContextValue = {
   theme: ThemeName;

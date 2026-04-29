@@ -1,4 +1,4 @@
-# MarkdownPreview
+# Typica
 
 一个 **Typora 式轻量 Markdown 阅读器**：双击 `.md` / `Open With`，直接进入漂亮、克制、沉浸的排版阅读体验。
 
@@ -23,13 +23,13 @@
 当前本地 release 产物：
 
 ```text
-dist-release/MarkdownPreview-0.1.0-macos.zip
+dist-release/Typica-0.1.0-macos.zip
 ```
 
-解压后把 `MarkdownPreview.app` 拖到 `/Applications`，然后：
+解压后把 `Typica.app` 拖到 `/Applications`，然后：
 
-1. 右键任意 `.md` 文件 → `打开方式` → `MarkdownPreview`。
-2. 如需默认双击打开：选中 `.md` 文件 → `显示简介` → `打开方式` 选择 `MarkdownPreview` → `全部更改…`。
+1. 右键任意 `.md` 文件 → `打开方式` → `Typica`。
+2. 如需默认双击打开：选中 `.md` 文件 → `显示简介` → `打开方式` 选择 `Typica` → `全部更改…`。
 3. 也可以直接把 Markdown 文件拖进窗口。
 
 > 当前包未做 Apple Developer ID 签名/公证。首次打开如果被 Gatekeeper 拦截，请在 Finder 中右键 App 选择“打开”，或在系统设置的隐私与安全里允许打开。

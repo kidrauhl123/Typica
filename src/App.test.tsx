@@ -388,7 +388,7 @@ describe('App welcome affordance', () => {
     const editorContent = await screen.findByRole('textbox', { name: 'Markdown 编辑器' });
     expect(editorContent).toHaveClass('cm-content');
     expect(document.querySelectorAll('.cm-editor')).toHaveLength(1);
-    expect(document.querySelector('.cm-md-heading-1')).toHaveTextContent('# MarkdownPreview');
+    expect(document.querySelector('.cm-md-heading-1')).toHaveTextContent('# Typica');
     expect(screen.queryByRole('textbox', { name: '编辑标题文本' })).not.toBeInTheDocument();
     expect(screen.queryByRole('textbox', { name: '编辑段落块' })).not.toBeInTheDocument();
 
@@ -408,7 +408,7 @@ describe('App welcome affordance', () => {
     const view = editorRoot!.__markdownCodeMirrorView!;
     view.dispatch({ changes: { from: 0, insert: 'Inserted line\n' } });
 
-    expect(view.state.doc.toString().startsWith('Inserted line\n# MarkdownPreview')).toBe(true);
+    expect(view.state.doc.toString().startsWith('Inserted line\n# Typica')).toBe(true);
     await waitFor(() => expect(screen.getByText('未保存')).toBeVisible());
   });
 
@@ -431,7 +431,7 @@ describe('App welcome affordance', () => {
     }) | null;
     const view = editorRoot!.__markdownCodeMirrorView!;
 
-    expect(document.querySelector('.cm-md-active-line')).toHaveTextContent('# MarkdownPreview');
+    expect(document.querySelector('.cm-md-active-line')).toHaveTextContent('# Typica');
     expect(document.querySelector('.cm-md-heading-marker')).toHaveTextContent('#');
 
     view.dispatch({
