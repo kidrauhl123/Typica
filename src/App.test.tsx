@@ -397,9 +397,9 @@ describe('App welcome affordance', () => {
     view.dispatch({ selection: { anchor: plainLine.from } });
 
     await waitFor(() => expect(document.querySelector('.cm-md-active-line')).toHaveTextContent('Plain paragraph'));
-    expect(document.querySelector('.cm-md-task-marker.cm-md-task-unchecked')).toHaveTextContent('[ ]');
-    expect(document.querySelector('.cm-md-task-marker.cm-md-task-checked')).toHaveTextContent('[x]');
-    expect(document.querySelectorAll('.cm-md-task-marker.cm-md-inactive-marker')).toHaveLength(2);
+    expect(document.querySelector('.cm-md-inline-marker.cm-md-task-marker.cm-md-task-unchecked')).toHaveTextContent('[ ]');
+    expect(document.querySelector('.cm-md-inline-marker.cm-md-task-marker.cm-md-task-checked')).toHaveTextContent('[x]');
+    expect(document.querySelectorAll('.cm-md-inline-marker.cm-md-task-marker.cm-md-inactive-marker')).toHaveLength(2);
     expect(document.querySelector('.cm-md-strikethrough')).toHaveTextContent('deleted note');
     expect(document.querySelectorAll('.cm-md-strikethrough-marker')).toHaveLength(2);
 
@@ -416,6 +416,56 @@ describe('App welcome affordance', () => {
 
     await waitFor(() => expect(document.querySelector('.cm-md-active-line .cm-md-image-destination')).toHaveClass('cm-md-active-destination'));
     expect(document.querySelector('img.cm-md-image-preview')).toBeNull();
+  });
+
+  it('renders inactive task markers as clickable checkbox widgets that update Markdown text', async () => {
+    render(<App />);
+
+    fireEvent.click(screen.getByRole('button', { name: '编辑' }));
+
+    const editorContent = await screen.findByRole('textbox', { name: 'Markdown 编辑器' });
+    const editorRoot = editorContent.closest('.cm-editor') as (HTMLElement & {
+      __markdownCodeMirrorView?: {
+        state: {
+          doc: {
+            length: number;
+            toString(): string;
+            line(number: number): { from: number; text: string };
+          };
+        };
+        dispatch(spec: { changes?: { from: number; to?: number; insert: string }; selection?: { anchor: number } }): void;
+      };
+    }) | null;
+    const view = editorRoot!.__markdownCodeMirrorView!;
+
+    view.dispatch({
+      changes: {
+        from: 0,
+        to: view.state.doc.length,
+        insert: '- [ ] Draft task\n- [x] Done task\nPlain paragraph',
+      },
+    });
+
+    const plainLine = view.state.doc.line(3);
+    view.dispatch({ selection: { anchor: plainLine.from } });
+    await waitFor(() => expect(screen.getByText('未保存')).toBeVisible());
+
+    const draftCheckbox = await screen.findByRole('checkbox', { name: 'Draft task' });
+    expect(draftCheckbox).toHaveClass('cm-md-task-checkbox');
+    expect(draftCheckbox).toHaveAttribute('aria-checked', 'false');
+    expect(screen.getByRole('checkbox', { name: 'Done task' })).toHaveAttribute('aria-checked', 'true');
+
+    draftCheckbox.click();
+
+    await waitFor(() => expect(view.state.doc.toString()).toContain('- [x] Draft task'));
+    await waitFor(() => expect(screen.getByText('未保存')).toBeVisible());
+    await waitFor(() => expect(screen.getByRole('checkbox', { name: 'Draft task' })).toHaveAttribute('aria-checked', 'true'));
+
+    const firstLine = view.state.doc.line(1);
+    view.dispatch({ selection: { anchor: firstLine.from + firstLine.text.indexOf('Draft') } });
+
+    await waitFor(() => expect(document.querySelector('.cm-md-active-line .cm-md-task-marker')).toHaveTextContent('[x]'));
+    expect(screen.queryByRole('checkbox', { name: 'Draft task' })).not.toBeInTheDocument();
   });
 
   it('auto-refreshes the current native document when the source file changes', async () => {

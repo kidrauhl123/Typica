@@ -72,6 +72,13 @@ type ImagePreviewRange = {
   src: string;
 };
 
+type TaskCheckboxRange = {
+  from: number;
+  to: number;
+  checked: boolean;
+  label: string;
+};
+
 type ClaimedRange = {
   from: number;
   to: number;
@@ -88,6 +95,73 @@ function addInlineRange(ranges: InlineDecorationRange[], from: number, to: numbe
 
 function claimInlineSyntaxSpan(claimed: ClaimedRange[], from: number, to: number) {
   claimed.push({ from, to });
+}
+
+class TaskCheckboxWidget extends WidgetType {
+  constructor(
+    private readonly from: number,
+    private readonly to: number,
+    private readonly checked: boolean,
+    private readonly label: string,
+  ) {
+    super();
+  }
+
+  eq(other: TaskCheckboxWidget) {
+    return (
+      other.from === this.from && other.to === this.to && other.checked === this.checked && other.label === this.label
+    );
+  }
+
+  updateDOM(dom: HTMLElement) {
+    if (!(dom instanceof HTMLButtonElement)) return false;
+    this.updateButtonState(dom, this.checked);
+    return true;
+  }
+
+  private updateButtonState(button: HTMLButtonElement, checked: boolean) {
+    button.dataset.checked = String(checked);
+    button.setAttribute('aria-checked', String(checked));
+    button.classList.toggle('cm-md-task-checked', checked);
+    button.classList.toggle('cm-md-task-unchecked', !checked);
+    button.textContent = checked ? '✓' : '';
+  }
+
+  toDOM(view: EditorView) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.setAttribute('role', 'checkbox');
+    button.setAttribute('aria-checked', String(this.checked));
+    button.setAttribute('aria-label', this.label);
+    button.dataset.from = String(this.from);
+    button.dataset.to = String(this.to);
+    button.dataset.checked = String(this.checked);
+    button.title = this.checked ? '标记为未完成' : '标记为完成';
+    button.className = `cm-md-task-marker cm-md-task-checkbox ${
+      this.checked ? 'cm-md-task-checked' : 'cm-md-task-unchecked'
+    }`;
+    button.textContent = this.checked ? '✓' : '';
+    button.addEventListener('click', (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      const checked = button.dataset.checked === 'true';
+      const nextChecked = !checked;
+      this.updateButtonState(button, nextChecked);
+      view.dispatch({
+        changes: {
+          from: this.from,
+          to: this.to,
+          insert: checked ? '[ ]' : '[x]',
+        },
+      });
+      view.focus();
+    });
+    return button;
+  }
+
+  ignoreEvent() {
+    return true;
+  }
 }
 
 class ImagePreviewWidget extends WidgetType {
@@ -188,7 +262,12 @@ function collectLinkDecorations(text: string, ranges: InlineDecorationRange[], c
   }
 }
 
-function collectTaskDecorations(text: string, ranges: InlineDecorationRange[], claimed: ClaimedRange[]) {
+function collectTaskDecorations(
+  text: string,
+  ranges: InlineDecorationRange[],
+  claimed: ClaimedRange[],
+  taskCheckboxes: TaskCheckboxRange[],
+) {
   const match = /^(\s*(?:[-+*]|\d+[.)])\s+)(\[[ xX]\])/.exec(text);
   if (!match) return;
 
@@ -198,6 +277,8 @@ function collectTaskDecorations(text: string, ranges: InlineDecorationRange[], c
 
   claimInlineSyntaxSpan(claimed, markerStart, markerEnd);
   const checked = /x/i.test(match[2]);
+  const label = text.slice(markerEnd).trim() || 'Markdown task';
+  taskCheckboxes.push({ from: markerStart, to: markerEnd, checked, label });
   addInlineRange(
     ranges,
     markerStart,
@@ -253,8 +334,9 @@ function inlineMarkdownDecorations(text: string) {
   const ranges: InlineDecorationRange[] = [];
   const claimed: ClaimedRange[] = [];
   const imagePreviews: ImagePreviewRange[] = [];
+  const taskCheckboxes: TaskCheckboxRange[] = [];
 
-  collectTaskDecorations(text, ranges, claimed);
+  collectTaskDecorations(text, ranges, claimed, taskCheckboxes);
   collectCodeSpanDecorations(text, ranges, claimed);
   collectImageDecorations(text, ranges, claimed, imagePreviews);
   collectLinkDecorations(text, ranges, claimed);
@@ -266,6 +348,7 @@ function inlineMarkdownDecorations(text: string) {
 
   return {
     imagePreviews,
+    taskCheckboxes,
     ranges: ranges.sort((left, right) => left.from - right.from || left.to - right.to),
   };
 }
@@ -298,6 +381,22 @@ function buildLivePreviewDecorations(view: EditorView) {
 
       const inlineDecorations = inlineMarkdownDecorations(line.text);
       for (const inlineRange of inlineDecorations.ranges) {
+        const taskCheckbox = inlineDecorations.taskCheckboxes.find(
+          (checkbox) => checkbox.from === inlineRange.from && checkbox.to === inlineRange.to,
+        );
+        if (!isActiveLine && taskCheckbox) {
+          const absoluteFrom = line.from + taskCheckbox.from;
+          const absoluteTo = line.from + taskCheckbox.to;
+          builder.add(
+            absoluteFrom,
+            absoluteFrom,
+            Decoration.widget({
+              side: -1,
+              widget: new TaskCheckboxWidget(absoluteFrom, absoluteTo, taskCheckbox.checked, taskCheckbox.label),
+            }),
+          );
+        }
+
         let className = inlineRange.className;
         if (className.includes('cm-md-inline-marker')) {
           className = `${className} ${isActiveLine ? 'cm-md-active-marker' : 'cm-md-inactive-marker'}`;

@@ -1510,3 +1510,53 @@ npm run tauri:build
 ### 下一步
 - 任务列表下一轮可继续从“marker 装饰”升级为更像 checkbox 的 replacement/widget，但需要谨慎处理点击切换、selection、undo 和文档修改。
 - 继续推进链接预览、图片本地路径安全显示策略，以及表格 cell-level editing。
+
+## 2026-04-29 08:27 CST — CodeMirror task checkbox widget toggle
+
+### 背景
+上一轮已经把任务列表从普通源码 marker 装饰到 `.cm-md-task-marker`，但非当前行仍然只是弱化的 `[ ]` / `[x]` 文本。这一轮继续按 Obsidian-like Live Preview 推进：非当前任务行显示可点击 checkbox，当前活动行仍保留原始 Markdown marker，方便直接编辑。
+
+### 实现
+- 采用 TDD：先新增 `renders inactive task markers as clickable checkbox widgets that update Markdown text` 回归测试，覆盖非当前行 checkbox、点击后底层 Markdown 更新、dirty 状态以及当前活动行恢复源码 marker。
+- 在 `MarkdownCodeMirrorEditor.tsx` 中新增 `TaskCheckboxWidget`：
+  - 非当前行把任务 marker 前置为 `role="checkbox"` 的按钮 widget；
+  - 点击 checkbox 时通过 CodeMirror transaction 把 `[ ]` / `[x]` 替换为真实 Markdown 文本；
+  - widget 带 `aria-checked` / `aria-label`，并在点击后更新按钮状态与 editor focus；
+  - `eq` 比较 checked 状态，避免外部 doc/undo 更新后 widget DOM 状态滞后。
+- `collectTaskDecorations` 现在同时收集 task marker decoration 与 checkbox metadata，`buildLivePreviewDecorations` 只在非 active line 生成 checkbox widget。
+- 修复 task marker 更新范围：checkbox dispatch 使用 `line.from + taskCheckbox.from/to` 的绝对文档位置，避免改错 offset。
+- 移除临时的 `taskCheckboxInteractions` DOM event handler，避免与 widget 自身 click handler 重复。
+- CSS 补齐 task checkbox 外观：隐藏非当前行原始 marker、用轻量方框/勾选态显示 checkbox，并限制原有 `.cm-md-task-checked` 文本样式不污染 button。
+- 更新既有 task/image Live Preview 测试选择器，区分真实 Markdown marker span 与新的 checkbox button。
+
+### 验证
+- RED：`npm run test -- src/App.test.tsx -t "clickable checkbox widgets"` 初次失败，原因符合预期：非当前 task marker 尚未生成可交互 checkbox。
+- GREEN：实现并修复 absolute range 后，targeted test 通过；随后补充等待 React draft state 同步，使当前活动行 marker 能稳定断言为更新后的 `[x]`。
+- 前端完整验证通过：
+  ```bash
+  npm run check
+  npm run test
+  npm run build
+  ```
+  结果：16 个 test files 通过，50 个 tests 通过。
+- 兼容扫描通过：
+  ```text
+  bad_tokens= []
+  ```
+- Rust/Tauri 验证通过：
+  ```bash
+  cargo +stable fmt --manifest-path src-tauri/Cargo.toml --check
+  cargo +stable test --manifest-path src-tauri/Cargo.toml
+  cargo +stable check --manifest-path src-tauri/Cargo.toml
+  cargo +stable clippy --manifest-path src-tauri/Cargo.toml -- -D warnings
+  npm run tauri:build
+  ```
+- 本轮验证中发现 `npm run tauri:build` 需要 rustup default toolchain；已执行 `rustup default stable` 后重新打包通过。
+- 打包产物：
+  ```text
+  /Users/zuiyou/github/MarkdownPreview/src-tauri/target/release/bundle/macos/MarkdownPreview.app
+  ```
+
+### 下一步
+- 继续验证 checkbox toggle 与 undo/redo、键盘导航、保存后的磁盘持久化在真实 macOS App 中的交互体验。
+- 后续推进链接预览、图片本地路径安全显示策略，以及表格 cell-level editing。
