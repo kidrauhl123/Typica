@@ -1,4 +1,5 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { undo, redo } from '@codemirror/commands';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const invokeMock = vi.hoisted(() => vi.fn());
@@ -466,6 +467,48 @@ describe('App welcome affordance', () => {
 
     await waitFor(() => expect(document.querySelector('.cm-md-active-line .cm-md-task-marker')).toHaveTextContent('[x]'));
     expect(screen.queryByRole('checkbox', { name: 'Draft task' })).not.toBeInTheDocument();
+  });
+
+  it('keeps task checkbox toggles in CodeMirror undo and redo history', async () => {
+    render(<App />);
+
+    fireEvent.click(screen.getByRole('button', { name: '编辑' }));
+
+    const editorContent = await screen.findByRole('textbox', { name: 'Markdown 编辑器' });
+    const editorRoot = editorContent.closest('.cm-editor') as (HTMLElement & {
+      __markdownCodeMirrorView?: {
+        state: {
+          doc: {
+            length: number;
+            toString(): string;
+            line(number: number): { from: number; text: string };
+          };
+        };
+        dispatch(spec: { changes?: { from: number; to?: number; insert: string }; selection?: { anchor: number } }): void;
+      };
+    }) | null;
+    const view = editorRoot!.__markdownCodeMirrorView!;
+    view.dispatch({
+      changes: {
+        from: 0,
+        to: view.state.doc.length,
+        insert: '- [ ] Draft task\n- [x] Done task\nPlain paragraph',
+      },
+    });
+
+    const plainLine = view.state.doc.line(3);
+    view.dispatch({ selection: { anchor: plainLine.from } });
+    const draftCheckbox = await screen.findByRole('checkbox', { name: 'Draft task' });
+    draftCheckbox.click();
+
+    await waitFor(() => expect(view.state.doc.toString()).toContain('- [x] Draft task'));
+    expect(undo(view)).toBe(true);
+    await waitFor(() => expect(view.state.doc.toString()).toContain('- [ ] Draft task'));
+    await waitFor(() => expect(screen.getByRole('checkbox', { name: 'Draft task' })).toHaveAttribute('aria-checked', 'false'));
+
+    expect(redo(view)).toBe(true);
+    await waitFor(() => expect(view.state.doc.toString()).toContain('- [x] Draft task'));
+    await waitFor(() => expect(screen.getByRole('checkbox', { name: 'Draft task' })).toHaveAttribute('aria-checked', 'true'));
   });
 
   it('saves the latest checkbox toggle even when Cmd+S follows the click immediately', async () => {

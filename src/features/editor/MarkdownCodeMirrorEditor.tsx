@@ -475,6 +475,7 @@ export function MarkdownCodeMirrorEditor({ content, onChange }: MarkdownCodeMirr
   const hostRef = useRef<HTMLDivElement | null>(null);
   const viewRef = useRef<EditorView | null>(null);
   const onChangeRef = useRef(onChange);
+  const pendingEmittedContentsRef = useRef<Set<string>>(new Set());
 
   useEffect(() => {
     onChangeRef.current = onChange;
@@ -483,6 +484,7 @@ export function MarkdownCodeMirrorEditor({ content, onChange }: MarkdownCodeMirr
   const extensions = useMemo(
     () =>
       createExtensions((nextContent) => {
+        pendingEmittedContentsRef.current.add(nextContent);
         onChangeRef.current(nextContent);
       }),
     [],
@@ -513,6 +515,11 @@ export function MarkdownCodeMirrorEditor({ content, onChange }: MarkdownCodeMirr
   useEffect(() => {
     const view = viewRef.current;
     if (!view) return;
+
+    if (pendingEmittedContentsRef.current.has(content)) {
+      pendingEmittedContentsRef.current.delete(content);
+      return;
+    }
 
     const current = view.state.doc.toString();
     if (current === content) return;

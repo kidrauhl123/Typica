@@ -1561,28 +1561,33 @@ npm run tauri:build
 - 继续验证 checkbox toggle 与 undo/redo、键盘导航、保存后的磁盘持久化在真实 macOS App 中的交互体验。
 - 后续推进链接预览、图片本地路径安全显示策略，以及表格 cell-level editing。
 
-## 2026-04-29 09:06 CST — P0 checkbox toggle immediate-save hardening
+## 2026-04-29 09:06 CST — P0 checkbox toggle save / undo hardening
 
 ### 背景
-上一轮 checkbox widget 已能切换底层 Markdown，但 P0 真实写作体验里还有一个高风险时序：用户勾选任务后立刻按 `Cmd+S`。如果保存逻辑只读取 React 尚未刷新完成的 `draftContent` / `isDirty` 闭包，就可能误判“没有需要保存的修改”，导致 checkbox toggle 没有持久化到磁盘。
+上一轮 checkbox widget 已能切换底层 Markdown，但 P0 真实写作体验里还有两个高风险时序：用户勾选任务后立刻按 `Cmd+S`，以及勾选后立刻 `undo/redo`。如果保存逻辑只读取 React 尚未刷新完成的 `draftContent` / `isDirty` 闭包，就可能误判“没有需要保存的修改”；如果编辑器把自身 onChange 回传的 content 当作外部 prop 变更重新 dispatch，则可能清空或扰乱 CodeMirror redo history。
 
 ### 实现
 - 采用 TDD：先新增 `saves the latest checkbox toggle even when Cmd+S follows the click immediately`，模拟本地文件打开、进入 CodeMirror 编辑、非当前行点击 checkbox 后立刻触发 `Cmd+S`。
 - RED：测试初次失败，`save_markdown_file` 没有被调用，UI 显示“没有需要保存的修改”；根因是 `handleSave` 读到的是 checkbox click 之前的 `isDirty=false` / stale draft 闭包。
+- 继续新增 `keeps task checkbox toggles in CodeMirror undo and redo history`，覆盖 checkbox click 进入 CodeMirror history、`undo(view)` 回到 `[ ]`、`redo(view)` 回到 `[x]`。
+- RED：undo/redo 测试初次失败在 redo 阶段；根因是 React content prop 可能把编辑器刚 emit 的旧内容当作外部更新重新 dispatch，干扰 redo stack。
 - 在 `ReaderApp` 中增加同步 ref：
   - `draftContentRef` 保存最新编辑文本；
   - `isDirtyRef` 保存最新 dirty 状态；
   - `isSavingRef` 阻止重复保存。
 - 新增 `updateDraftContent`，让 CodeMirror `onChange` 与 source textarea `onChange` 在 setState 之前同步更新 refs。
 - `handleSave` 改为从 refs 读取最新 draft/dirty，即使 `Cmd+S` 紧跟 CodeMirror widget click，也会保存最新 Markdown。
+- `MarkdownCodeMirrorEditor` 增加 `pendingEmittedContentsRef`，把由编辑器自身 emit 给 React 的 content 视为内部 ack；对应 prop 回传时跳过外部全量替换，避免 immediate undo 后又被 stale prop 覆盖并破坏 redo history。
+- `vitest.setup.ts` 补充 jsdom `Range.getClientRects` polyfill，避免 CodeMirror undo/redo 触发测量时出现测试环境专属异常。
 - `loadDocument` 与保存成功路径同步重置 refs，避免切换文件或保存后留下旧 dirty 状态。
 
 ### 验证
 - Targeted RED/GREEN：
   ```bash
   npm run test -- src/App.test.tsx -t "saves the latest checkbox toggle"
+  npm run test -- src/App.test.tsx -t "undo and redo|saves the latest checkbox"
   ```
-  结果：新增测试从预期失败变为通过。
+  结果：immediate-save 测试从预期失败变为通过；undo/redo 测试先在 redo 阶段失败，修复内部 content ack 后通过。
 - P0 相关 targeted 测试通过：
   ```bash
   npm run test -- src/App.test.tsx -t "checkbox|CodeMirror editor"
@@ -1594,7 +1599,7 @@ npm run tauri:build
   npm run test
   npm run build
   ```
-  结果：16 个 test files 通过，51 个 tests 通过。
+  结果：16 个 test files 通过，52 个 tests 通过。
 - 兼容扫描通过：
   ```text
   bad_tokens= []
@@ -1620,5 +1625,5 @@ npm run tauri:build
   ```
 
 ### 下一步
-- 继续做 P0 的原生交互层验证：checkbox toggle 后真实 `Cmd+S`、磁盘读回、undo/redo、键盘导航与截图证据。
+- 继续做 P0 的原生交互层验证：checkbox toggle 后真实 `Cmd+S`、磁盘读回、键盘导航与截图证据。
 - 后续推进链接预览、图片本地路径安全显示策略，以及表格 cell-level editing。
