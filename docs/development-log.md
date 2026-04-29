@@ -2128,3 +2128,18 @@ git diff --check
 ### 后续
 
 下一步继续块级预览：列表缩进/marker 对齐、表格 inactive preview、图片块级预览，以及最终把“当前行”升级成更完整的“当前块展开”。
+
+## 2026-04-29 21:19 CST — Live Preview 列表 marker 预览对齐
+
+- 目标：继续推进 Obsidian-like Live Preview，让无序/有序列表在光标不在 marker 上时更像阅读态列表，而不是暴露 Markdown 源码符号。
+- 实现：
+  - 为 CodeMirror 列表行新增 list marker range 识别，覆盖 `- `、`* `、`+ `、`1. ` / `1) ` 等 marker。
+  - 光标不在列表 marker 范围内时，隐藏源码 marker，并插入阅读态 bullet/number preview widget；光标进入 marker 范围时恢复源码编辑。
+  - 增加列表层级 class，给二级列表保留独立缩进样式，为后续多级列表/任务列表继续细化打基础。
+  - CSS 中补齐 inactive list marker 的阅读态 bullet、缩进和行高规则。
+- 测试：
+  - 新增 App 行为回归测试，确认 inactive list marker 被折叠为 preview bullet，active marker 可展开编辑。
+  - 新增 Live Preview CSS 回归测试，锁定列表缩进、bullet widget 和 inactive marker 折叠规则。
+  - 验证通过：`npm run check`、`npm run test`、`npm run build`、`cargo test --manifest-path src-tauri/Cargo.toml`、`git diff --check`。
+- 结果：前端 17 个测试文件 / 65 个测试通过，Rust 11 个测试通过。
+- 后续：列表还可以继续增强任务 checkbox 与普通 list marker 的组合、多级列表更精细的缩进/marker 样式，以及有序列表数字连续性。

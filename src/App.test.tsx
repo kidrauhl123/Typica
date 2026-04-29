@@ -456,6 +456,45 @@ describe('App welcome affordance', () => {
     expect(document.querySelector('.cm-md-heading-1')).not.toHaveClass('cm-md-active-line');
   });
 
+  it('collapses inactive list markers while preserving active list marker editing', async () => {
+    render(<App />);
+
+    fireEvent.click(screen.getByRole('button', { name: '编辑' }));
+
+    const editorContent = await screen.findByRole('textbox', { name: 'Markdown 编辑器' });
+    const editorRoot = editorContent.closest('.cm-editor') as (HTMLElement & {
+      __markdownCodeMirrorView?: {
+        state: { doc: { length: number; line(number: number): { from: number; text: string } } };
+        dispatch(spec: { changes?: { from: number; to?: number; insert: string }; selection?: { anchor: number } }): void;
+      };
+    }) | null;
+    const view = editorRoot!.__markdownCodeMirrorView!;
+
+    view.dispatch({
+      changes: {
+        from: 0,
+        to: view.state.doc.length,
+        insert: '- First item\n  - Nested item\n1. Ordered item\nPlain paragraph',
+      },
+    });
+
+    const paragraphLine = view.state.doc.line(4);
+    view.dispatch({ selection: { anchor: paragraphLine.from } });
+
+    await waitFor(() => expect(document.querySelector('.cm-md-active-line')).toHaveTextContent('Plain paragraph'));
+    expect(document.querySelectorAll('.cm-md-list-marker')).toHaveLength(3);
+    expect(document.querySelectorAll('.cm-md-list-marker.cm-md-inactive-marker')).toHaveLength(3);
+    expect(document.querySelectorAll('.cm-md-list-preview-bullet')).toHaveLength(3);
+    expect(document.querySelectorAll('.cm-md-list-marker.cm-md-list-level-1')).toHaveLength(2);
+    expect(document.querySelectorAll('.cm-md-list-marker.cm-md-list-level-2')).toHaveLength(1);
+
+    const nestedLine = view.state.doc.line(2);
+    view.dispatch({ selection: { anchor: nestedLine.from + nestedLine.text.indexOf('-') } });
+
+    await waitFor(() => expect(document.querySelector('.cm-md-active-line .cm-md-list-marker')).toHaveClass('cm-md-active-marker'));
+    expect(document.querySelectorAll('.cm-md-list-marker.cm-md-inactive-marker')).toHaveLength(2);
+  });
+
   it('treats fenced code as one Live Preview block that collapses outside the cursor block', async () => {
     render(<App />);
 

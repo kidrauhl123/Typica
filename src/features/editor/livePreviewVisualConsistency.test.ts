@@ -41,6 +41,15 @@ describe('CodeMirror Live Preview visual consistency', () => {
     expect(appCss).toContain('.markdown-codemirror-host .cm-line {\n  padding: 0;\n  font-family: inherit;\n  font-size: inherit;\n  line-height: inherit;\n  letter-spacing: inherit;\n}');
   });
 
+  it('styles inactive list markers as reading-mode bullets with nested indentation', () => {
+    const appCss = readCss('app.css');
+
+    expect(appCss).toContain('.markdown-codemirror-host .cm-md-list {\n  position: relative;\n  padding-left: 1.45rem;\n  line-height: 1.78;\n}');
+    expect(appCss).toContain('.markdown-codemirror-host .cm-md-list-preview-bullet {\n  display: inline-block;\n  min-width: 1.1rem;\n  margin-left: -1.45rem;\n  color: var(--text-muted);\n  font-family: -apple-system, BlinkMacSystemFont, \'SF Pro Text\', \'PingFang SC\', sans-serif;\n}');
+    expect(appCss).toContain('.markdown-codemirror-host .cm-md-list-preview-bullet.cm-md-list-level-2 {\n  margin-left: -0.55rem;\n}');
+    expect(appCss).toContain('.markdown-codemirror-host .cm-md-list-marker.cm-md-inactive-marker {\n  font-size: 0;\n  opacity: 0;\n}');
+  });
+
   it('styles inactive fenced code blocks as rendered code cards while active blocks remain editable', () => {
     const appCss = readCss('app.css');
 

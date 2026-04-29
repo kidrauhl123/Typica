@@ -738,7 +738,26 @@ button {
 }
 
 .markdown-codemirror-host .cm-md-list {
+  position: relative;
+  padding-left: 1.45rem;
   line-height: 1.78;
+}
+
+.markdown-codemirror-host .cm-md-list-preview-bullet {
+  display: inline-block;
+  min-width: 1.1rem;
+  margin-left: -1.45rem;
+  color: var(--text-muted);
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', sans-serif;
+}
+
+.markdown-codemirror-host .cm-md-list-preview-bullet.cm-md-list-level-2 {
+  margin-left: -0.55rem;
+}
+
+.markdown-codemirror-host .cm-md-list-marker.cm-md-inactive-marker {
+  font-size: 0;
+  opacity: 0;
 }
 
 .markdown-codemirror-host .cm-md-code-block {

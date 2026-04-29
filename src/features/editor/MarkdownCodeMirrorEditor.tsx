@@ -54,6 +54,19 @@ function markdownLineClasses(text: string) {
   return classes;
 }
 
+function listMarkerRange(text: string): ListMarkerRange | null {
+  const match = /^(?<indent>\s*)(?<marker>(?:[-+*]|\d+[.)]))\s+/.exec(text);
+  if (!match?.groups) return null;
+  const indent = match.groups.indent;
+  const marker = match.groups.marker;
+  return {
+    from: 0,
+    to: match[0].length,
+    level: Math.floor(indent.length / 2) + 1,
+    ordered: /^\d/.test(marker),
+  };
+}
+
 function headingMarkerRange(text: string) {
   const match = /^(#{1,6})(?:\s|$)/.exec(text);
   if (!match) return null;
@@ -81,6 +94,13 @@ type TaskCheckboxRange = {
   label: string;
 };
 
+type ListMarkerRange = {
+  from: number;
+  to: number;
+  level: number;
+  ordered: boolean;
+};
+
 type ClaimedRange = {
   from: number;
   to: number;
@@ -103,6 +123,31 @@ function addInlineRange(
 
 function claimInlineSyntaxSpan(claimed: ClaimedRange[], from: number, to: number) {
   claimed.push({ from, to });
+}
+
+class ListMarkerWidget extends WidgetType {
+  constructor(
+    private readonly level: number,
+    private readonly ordered: boolean,
+  ) {
+    super();
+  }
+
+  eq(other: ListMarkerWidget) {
+    return other.level === this.level && other.ordered === this.ordered;
+  }
+
+  toDOM() {
+    const marker = document.createElement('span');
+    marker.className = `cm-md-list-preview-bullet cm-md-list-level-${this.level}`;
+    marker.textContent = this.ordered ? '1.' : '•';
+    marker.setAttribute('aria-hidden', 'true');
+    return marker;
+  }
+
+  ignoreEvent() {
+    return true;
+  }
 }
 
 class TaskCheckboxWidget extends WidgetType {
@@ -447,6 +492,28 @@ function buildLivePreviewDecorations(view: EditorView) {
 
       if (classes.length > 0) {
         builder.add(line.from, line.from, Decoration.line({ class: classes.join(' ') }));
+      }
+
+      const listMarker = listMarkerRange(line.text);
+      if (listMarker) {
+        const markerIsActive = isActiveLine && cursorIsInsideRange(activeLineCursorOffset, listMarker);
+        if (!markerIsActive) {
+          builder.add(
+            line.from + listMarker.from,
+            line.from + listMarker.from,
+            Decoration.widget({
+              side: -1,
+              widget: new ListMarkerWidget(listMarker.level, listMarker.ordered),
+            }),
+          );
+        }
+        builder.add(
+          line.from + listMarker.from,
+          line.from + listMarker.to,
+          Decoration.mark({
+            class: `cm-md-list-marker cm-md-list-level-${listMarker.level} ${markerIsActive ? 'cm-md-active-marker' : 'cm-md-inactive-marker'}`,
+          }),
+        );
       }
 
       const headingMarker = headingMarkerRange(line.text);
