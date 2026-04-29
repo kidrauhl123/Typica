@@ -62,6 +62,14 @@ describe('CodeMirror Live Preview visual consistency', () => {
     expect(appCss).toContain('.markdown-codemirror-host .cm-md-table-hidden-source .cm-md-table-preview {\n  color: var(--text-primary);\n  font-size: 1rem;\n  line-height: 1.55;\n}');
   });
 
+  it('styles common raw HTML elements like polished Markdown content', () => {
+    const markdownCss = readCss('markdown.css');
+
+    expect(markdownCss).toContain('.markdown-body details {\n  margin: 1.5rem 0;\n  border: 1px solid var(--border-subtle);\n  border-radius: 14px;\n  background: color-mix(in srgb, var(--surface), transparent 24%);\n}');
+    expect(markdownCss).toContain('.markdown-body summary {\n  cursor: pointer;\n  padding: 0.75rem 1rem;\n  color: var(--text-secondary);\n  font-family: -apple-system, BlinkMacSystemFont, \'SF Pro Text\', \'PingFang SC\', sans-serif;\n  font-weight: 650;\n}');
+    expect(markdownCss).toContain('.markdown-body kbd {\n  border: 1px solid color-mix(in srgb, var(--border-subtle), transparent 18%);\n  border-bottom-width: 2px;\n  border-radius: 7px;\n  padding: 0.08em 0.38em;\n  background: var(--code-bg);\n  font-family: \'SF Mono\', \'JetBrains Mono\', ui-monospace, monospace;\n  font-size: 0.84em;\n}');
+  });
+
   it('styles inactive fenced code blocks as rendered code cards while active blocks remain editable', () => {
     const appCss = readCss('app.css');
 

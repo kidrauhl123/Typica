@@ -252,6 +252,46 @@
   background: var(--border-subtle);
 }
 
+.markdown-body details {
+  margin: 1.5rem 0;
+  border: 1px solid var(--border-subtle);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--surface), transparent 24%);
+}
+
+.markdown-body summary {
+  cursor: pointer;
+  padding: 0.75rem 1rem;
+  color: var(--text-secondary);
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', sans-serif;
+  font-weight: 650;
+}
+
+.markdown-body details > :not(summary) {
+  margin-right: 1rem;
+  margin-left: 1rem;
+}
+
+.markdown-body details > :last-child {
+  margin-bottom: 1rem;
+}
+
+.markdown-body kbd {
+  border: 1px solid color-mix(in srgb, var(--border-subtle), transparent 18%);
+  border-bottom-width: 2px;
+  border-radius: 7px;
+  padding: 0.08em 0.38em;
+  background: var(--code-bg);
+  font-family: 'SF Mono', 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 0.84em;
+}
+
+.markdown-body sub,
+.markdown-body sup {
+  color: var(--text-secondary);
+  line-height: 0;
+}
+
 .markdown-body > :last-child {
   margin-bottom: 0;
 }

@@ -1,4 +1,6 @@
 import ReactMarkdown from 'react-markdown';
+import rehypeRaw from 'rehype-raw';
+import rehypeSanitize, { defaultSchema } from 'rehype-sanitize';
 import rehypeSlug from 'rehype-slug';
 import { convertFileSrc } from '@tauri-apps/api/core';
 import { gfmStrikethrough } from 'micromark-extension-gfm-strikethrough';
@@ -39,11 +41,44 @@ function remarkWebKitSafeGfm(this: any) {
   );
 }
 
+const rawHtmlSchema = {
+  ...defaultSchema,
+  attributes: {
+    ...defaultSchema.attributes,
+    a: [
+      ...(defaultSchema.attributes?.a ?? []),
+      ['target', '_blank'],
+      ['rel', 'noreferrer'],
+    ],
+    code: [...(defaultSchema.attributes?.code ?? []), ['className', /^language-[\w-]+$/]],
+    div: [...(defaultSchema.attributes?.div ?? []), ['align', 'left', 'center', 'right']],
+    img: [
+      ...(defaultSchema.attributes?.img ?? []),
+      ['loading', 'lazy'],
+    ],
+    span: defaultSchema.attributes?.span ?? [],
+  },
+  clobberPrefix: 'typica-user-content-',
+  protocols: {
+    ...defaultSchema.protocols,
+    href: ['http', 'https', 'mailto'],
+    src: ['http', 'https', 'data', 'blob', 'file', 'tauri'],
+  },
+  tagNames: [
+    ...(defaultSchema.tagNames ?? []),
+    'details',
+    'summary',
+    'kbd',
+    'sub',
+    'sup',
+  ],
+};
+
 export function MarkdownContent({ content, baseDir, theme }: MarkdownContentProps) {
   return (
     <ReactMarkdown
       remarkPlugins={[remarkWebKitSafeGfm]}
-      rehypePlugins={[rehypeSlug]}
+      rehypePlugins={[rehypeRaw, [rehypeSanitize, rawHtmlSchema], rehypeSlug]}
       components={{
         a: ({ href, children, ...props }) => (
           <a

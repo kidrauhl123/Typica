@@ -2178,3 +2178,36 @@ git diff --check
 - 样式：新增表头/行内控制布局与轻量删除按钮样式，保持 rendered table 编辑感。
 - 测试：新增 App 级回归覆盖 Tab/Shift+Tab 焦点移动、Enter 新增行、删除第 N 行、删除第 N 列；扩展 CSS 视觉契约测试。
 - 验证：`npm run check`、`npm run test`、`npm run build`、`cargo test --manifest-path src-tauri/Cargo.toml`、`git diff --check` 全部通过；前端 17 个测试文件、68 个测试通过；Rust 11 个测试通过。
+
+## 2026-04-30 00:08 CST — 安全 Raw HTML 兼容
+
+### 背景
+
+用户确认表格对齐语法不是当前优先级，希望优先贴近 Obsidian 对真实世界 Markdown 的兼容能力。Raw HTML 是 GitHub README、技术文档和 Obsidian 笔记中更常见的内容形态。
+
+### 已完成
+
+- 使用 TDD 新增 `MarkdownRenderer.html.test.tsx`：先验证 raw HTML 默认被转义，形成红灯。
+- 引入 `rehype-raw` 与 `rehype-sanitize`，在 `MarkdownContent` 中开启安全 raw HTML 渲染。
+- 增加 sanitizer 白名单，支持常用 HTML：`br`、`hr`、`details`、`summary`、`kbd`、`sub`、`sup`、`div align`、`span`、`img` 等。
+- 保留安全边界：移除 `script`、事件属性如 `onerror`、`style` 属性和 `javascript:` 链接。
+- 为 raw HTML 常用元素补齐阅读态样式：`details/summary` 折叠卡片、`kbd` 键帽、`sub/sup`。
+- 扩展 CSS 视觉契约测试，锁定 raw HTML 元素的排版质量。
+
+### 验证
+
+```text
+npm run check
+npm run test
+npm run build
+cargo test --manifest-path src-tauri/Cargo.toml
+git diff --check
+```
+
+结果：
+
+```text
+前端：18 个测试文件全部通过，71 个测试通过
+Rust：11 个测试通过
+npm run build：通过，仍有 Vite chunk >500 kB warning
+```
