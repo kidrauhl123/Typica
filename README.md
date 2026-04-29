@@ -32,7 +32,13 @@ dist-release/Typica-0.1.0-macos.zip
 2. 如需默认双击打开：选中 `.md` 文件 → `显示简介` → `打开方式` 选择 `Typica` → `全部更改…`。
 3. 也可以直接把 Markdown 文件拖进窗口。
 
-> 当前包未做 Apple Developer ID 签名/公证。首次打开如果被 Gatekeeper 拦截，请在 Finder 中右键 App 选择“打开”，或在系统设置的隐私与安全里允许打开。
+> 当前包使用 ad-hoc 本地签名，但未做 Apple Developer ID 公证。首次打开如果被 Gatekeeper 拦截，请在 Finder 中右键 App 选择“打开”，或在系统设置的隐私与安全里允许打开。
+
+如果 Finder 的“打开方式”里暂时看不到 Typica，把 App 放进 `/Applications` 后执行一次：
+
+```bash
+/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f /Applications/Typica.app
+```
 
 ## 本地开发
 

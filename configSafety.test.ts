@@ -32,8 +32,13 @@ describe('desktop bundle/runtime configuration', () => {
       expect.objectContaining({
         ext: ['md', 'markdown', 'mdown', 'mkd'],
         name: 'Markdown document',
-        role: 'Viewer',
-        rank: 'Alternate',
+        role: 'Editor',
+        rank: 'Default',
+        contentTypes: ['com.zuiyou.typica.markdown', 'net.daringfireball.markdown', 'public.plain-text'],
+        exportedType: {
+          identifier: 'com.zuiyou.typica.markdown',
+          conformsTo: ['public.text', 'public.data'],
+        },
       }),
     ]);
   });

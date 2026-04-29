@@ -1947,3 +1947,54 @@ CFBundleDocumentTypes 包含 md / markdown / mdown / mkd
 ```text
 /tmp/typica-release-smoke.png
 ```
+
+
+## 2026-04-29 19:08 CST — 修复 Finder 打开方式/双击关联
+
+### 用户反馈
+
+用户下载测试后发现双击本机 `.md` 文件仍不能用 Typica 打开，Finder “打开方式”里也看不到 Typica。
+
+### 排查结果
+
+- `/Applications/Typica.app` 已存在，且 `Info.plist` 包含 Markdown 文件关联。
+- 但 LaunchServices 把未签名的 `/Applications/Typica.app` 标记为 `launch-disabled`。
+- `spctl --assess` 返回 `rejected` / `source=no usable signature`，确认未签名会影响 Finder/Open With 注册可见性。
+- 旧的 Downloads/AppTranslocation 版本也在 LaunchServices 数据库里留下了历史记录，增加了 Finder 识别混乱。
+
+### 已修复
+
+- 对 `/Applications/Typica.app` 做 ad-hoc 签名：
+
+```bash
+codesign --force --deep --sign - /Applications/Typica.app
+```
+
+- 重新注册 LaunchServices：
+
+```bash
+/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f /Applications/Typica.app
+```
+
+- 用 Swift 调用 LaunchServices，把 Typica 设置为 Markdown UTI 的默认 Viewer/Editor：
+  - `com.zuiyou.typica.markdown`
+  - `net.daringfireball.markdown`
+- 更新 `src-tauri/tauri.conf.json`：
+  - Markdown association 从 `Viewer`/`Alternate` 改为 `Editor`/`Default`。
+  - 增加 `com.zuiyou.typica.markdown` exported type。
+- 重新对 release bundle 做 ad-hoc 签名并生成 zip。
+- README 增加 Finder “打开方式”不可见时的 `lsregister` 修复命令。
+
+### 验证
+
+- `/Applications/Typica.app` ad-hoc 签名后，LaunchServices 记录不再带 `launch-disabled`。
+- `open /tmp/typica-handler-test.md` 能通过默认 handler 启动 `/Applications/Typica.app/Contents/MacOS/typica`。
+- 新 release zip SHA-256：
+
+```text
+3cc98279104952b9dda47ba93d101d0cbdf0f9eb31576068f3acd708af27d6f5
+```
+
+### 注意
+
+Ad-hoc 签名不是 Apple Developer ID 公证，Gatekeeper 首次打开仍可能提示风险；但它能避免“完全未签名”导致的 LaunchServices `launch-disabled`，让 Finder/Open With 更稳定识别 Typica。
