@@ -134,7 +134,8 @@ function ReaderApp() {
   const tocJumpHideUntilRef = useRef(0);
   const { theme, toggleTheme } = useTheme();
 
-  const renderedContent = mode === 'read' ? document.content : draftContent;
+  const readContent = isDirty ? draftContent : document.content;
+  const renderedContent = mode === 'read' ? readContent : draftContent;
   const tocItems = useMemo(() => extractToc(renderedContent), [renderedContent]);
   const activeId = useActiveHeading(tocItems);
   const tocLabel = tocVisible ? '隐藏目录' : '显示目录';
@@ -351,7 +352,7 @@ function ReaderApp() {
     searchMatchesRef.current = [];
     setSearchMatchCount(nextCount);
     setActiveSearchIndex(0);
-  }, [document.content, mode, searchOpen, searchQuery]);
+  }, [renderedContent, mode, searchOpen, searchQuery]);
 
   useLayoutEffect(() => {
     const root = articleRef.current;
@@ -362,7 +363,7 @@ function ReaderApp() {
     setActiveSearchMatch(matches, activeSearchIndex);
 
     return () => clearSearchHighlights(root);
-  }, [activeSearchIndex, document.content, mode, searchMatchCount, searchOpen, searchQuery]);
+  }, [activeSearchIndex, renderedContent, mode, searchMatchCount, searchOpen, searchQuery]);
 
   useEffect(() => {
     if (!isTauriRuntime()) return;
@@ -653,7 +654,7 @@ function ReaderApp() {
                 onChange={updateDraftContent}
               />
             ) : (
-              <MarkdownRenderer content={document.content} baseDir={document.baseDir} theme={theme} articleRef={articleRef} />
+              <MarkdownRenderer content={renderedContent} baseDir={document.baseDir} theme={theme} articleRef={articleRef} />
             )}
             <Toc items={tocItems} activeId={activeId} visible={tocVisible} onNavigate={handleTocNavigate} />
           </>

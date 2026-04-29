@@ -137,6 +137,51 @@ describe('App welcome affordance', () => {
     expect(screen.getByRole('banner')).toHaveClass('is-hidden');
   });
 
+  it('previews unsaved CodeMirror edits when switching back to read mode', async () => {
+    (window as Window & { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__ = {};
+    invokeMock.mockImplementation((command: string) => {
+      if (command === 'take_pending_opened_markdown_file') {
+        return Promise.resolve({
+          path: '/Users/zuiyou/notes/live-preview.md',
+          fileName: 'live-preview.md',
+          baseDir: '/Users/zuiyou/notes',
+          content: '# Saved title\n\nOriginal paragraph.',
+          modifiedAtMs: 100,
+          isSample: false,
+        });
+      }
+      return Promise.resolve(null);
+    });
+
+    render(<App />);
+    expect(await screen.findByText('Original paragraph.')).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: '编辑' }));
+
+    const editorContent = await screen.findByRole('textbox', { name: 'Markdown 编辑器' });
+    const editorRoot = editorContent.closest('.cm-editor') as (HTMLElement & {
+      __markdownCodeMirrorView?: {
+        state: { doc: { length: number } };
+        dispatch(spec: { changes: { from: number; to?: number; insert: string } }): void;
+      };
+    }) | null;
+    const view = editorRoot!.__markdownCodeMirrorView!;
+    view.dispatch({
+      changes: {
+        from: 0,
+        to: view.state.doc.length,
+        insert: '# Unsaved title\n\nUnsaved preview paragraph.',
+      },
+    });
+    await waitFor(() => expect(screen.getByText('未保存')).toBeVisible());
+
+    fireEvent.click(screen.getByRole('button', { name: '阅读' }));
+
+    expect(await screen.findByRole('heading', { name: 'Unsaved title' })).toBeVisible();
+    expect(screen.getByText('Unsaved preview paragraph.')).toBeVisible();
+    expect(screen.queryByText('Original paragraph.')).not.toBeInTheDocument();
+    expect(screen.getByText('未保存')).toBeVisible();
+  });
+
   it('uses one continuous CodeMirror editor in edit mode and saves the full draft with Cmd+S', async () => {
     (window as Window & { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__ = {};
     invokeMock.mockImplementation((command: string, args?: Record<string, unknown>) => {

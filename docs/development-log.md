@@ -1675,3 +1675,46 @@ npm run tauri:build
 ### 下一步
 - 在解锁/可截图的 macOS 会话中继续 P0 原生验证：真实 checkbox click、Space/Enter 键盘激活、立即 `Cmd+S`、磁盘读回、undo/redo 与截图证据。
 - 如果原生 GUI 验证发现问题，继续按 TDD 补回归测试、最小修复、完整验证并提交。
+
+## 2026-04-29 12:52 CST — P0 unsaved read-preview hardening
+
+### 背景
+继续做 P0-A 原生 GUI 验证时，重新准备 `/tmp/markdownpreview-p0-native.md` 并启动最新打包 App；但当前可截图桌面仍停留在 macOS 锁屏/登录界面，截图 `/tmp/markdownpreview-native-evidence/p0a-current-session.png` 只显示用户头像、密码输入框与系统状态栏，不是 MarkdownPreview UI。因此本轮仍不声称已完成真实 GUI checkbox / `Cmd+S` / 磁盘读回验证，转而推进一个可自动化且影响编辑体验的 P0-B 问题：用户在 edit mode 修改草稿后，如果不保存就切回 read mode，阅读视图应该预览最新 unsaved draft，而不是回退到上一次保存的 `document.content`。
+
+### 实现
+- 采用 TDD：新增 `previews unsaved CodeMirror edits when switching back to read mode`。
+- RED：测试初次失败；CodeMirror 草稿改为 `# Unsaved title` 后切回 read mode，页面仍渲染 `# Saved title` / `Original paragraph.`，但 dirty indicator 已显示“未保存”，说明 read mode renderer 仍绑定旧的 saved content。
+- 在 `App.tsx` 中引入 `readContent = isDirty ? draftContent : document.content`，read mode 下优先渲染 dirty draft；edit mode 继续使用 `draftContent`。
+- 同步修正当前文档搜索依赖，让 read mode 搜索在 dirty preview 中基于 `renderedContent` 重新计算 matches / highlights，避免搜索仍查旧 saved content。
+
+### 验证
+- Targeted RED/GREEN：
+  ```bash
+  npm run test -- src/App.test.tsx -t "previews unsaved|current-document search|CodeMirror editor"
+  ```
+  结果：新增测试先失败，修复后通过；同轮 targeted 共 3 个 tests 通过。
+- 前端完整验证通过：
+  ```bash
+  npm run check
+  npm run test
+  npm run build
+  ```
+  结果：16 个 test files 通过，54 个 tests 通过。
+- 兼容扫描通过：
+  ```text
+  bad_tokens= []
+  ```
+- Rust/Tauri 验证通过：
+  ```bash
+  rustup default stable
+  cargo +stable fmt --manifest-path src-tauri/Cargo.toml --check
+  cargo +stable test --manifest-path src-tauri/Cargo.toml
+  cargo +stable check --manifest-path src-tauri/Cargo.toml
+  cargo +stable clippy --manifest-path src-tauri/Cargo.toml -- -D warnings
+  npm run tauri:build
+  ```
+  结果：Rust 8 tests 通过，macOS `.app` 打包通过。
+
+### 下一步
+- 仍需在解锁/可截图的 macOS 会话里补 P0-A 真实原生 GUI 验证：checkbox click、Space/Enter、立即 `Cmd+S`、磁盘读回、undo/redo 与截图证据。
+- 继续推进 P0-B 键盘流与 active-line 稳定性：ArrowUp/ArrowDown、Enter、Backspace/Delete、IME 与 decoration/widget 的协作。
