@@ -78,6 +78,30 @@ async fn save_markdown_file(path: String, content: String) -> Result<MarkdownDoc
 }
 
 #[tauri::command]
+async fn save_markdown_file_as(
+    app: tauri::AppHandle,
+    content: String,
+) -> Result<MarkdownDocument, String> {
+    let selected = app
+        .dialog()
+        .file()
+        .set_title("保存 Markdown")
+        .add_filter("Markdown", &["md", "markdown", "mdown", "mkd"])
+        .set_file_name("Untitled.md")
+        .blocking_save_file();
+
+    let Some(selected) = selected else {
+        return Err("已取消保存".to_string());
+    };
+
+    let path_buf = selected
+        .into_path()
+        .map_err(|_| "无法解析保存文件路径".to_string())?;
+
+    write_new_markdown_file(path_buf, content)
+}
+
+#[tauri::command]
 fn take_pending_opened_markdown_file(
     pending: tauri::State<'_, PendingOpenedDocument>,
 ) -> Result<Option<MarkdownDocument>, String> {
@@ -232,6 +256,56 @@ fn write_markdown_file(path_buf: PathBuf, content: String) -> Result<MarkdownDoc
     read_selected_markdown_file(canonical_path)
 }
 
+fn normalized_new_markdown_path(mut path_buf: PathBuf) -> Result<PathBuf, String> {
+    if path_buf.extension().is_none() {
+        path_buf.set_extension("md");
+    }
+
+    if !is_markdown_path(&path_buf) {
+        return Err("请选择 Markdown 文件（.md、.markdown、.mdown 或 .mkd）".to_string());
+    }
+
+    let file_name = path_buf
+        .file_name()
+        .ok_or_else(|| "无法解析保存文件名".to_string())?;
+    let parent = path_buf
+        .parent()
+        .ok_or_else(|| "无法解析保存目录".to_string())?;
+    let canonical_parent = parent
+        .canonicalize()
+        .map_err(|error| format!("无法访问保存目录：{error}"))?;
+
+    if !canonical_parent.is_dir() {
+        return Err("请选择一个有效的保存目录".to_string());
+    }
+
+    let candidate_path = canonical_parent.join(file_name);
+    if fs::symlink_metadata(&candidate_path)
+        .map(|metadata| metadata.file_type().is_symlink())
+        .unwrap_or(false)
+    {
+        return Err("保存目标不能是符号链接".to_string());
+    }
+
+    Ok(candidate_path)
+}
+
+fn write_new_markdown_file(path_buf: PathBuf, content: String) -> Result<MarkdownDocument, String> {
+    if content.len() as u64 > MAX_MARKDOWN_BYTES {
+        return Err("文件过大：当前版本最多保存 10 MB 的 Markdown 文件".to_string());
+    }
+
+    let canonical_path = normalized_new_markdown_path(path_buf)?;
+    if let Ok(metadata) = fs::metadata(&canonical_path) {
+        if !metadata.is_file() {
+            return Err("请选择一个 Markdown 文件，而不是文件夹".to_string());
+        }
+    }
+
+    fs::write(&canonical_path, content).map_err(|error| format!("保存文件失败：{error}"))?;
+    read_selected_markdown_file(canonical_path)
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let app = tauri::Builder::default()
@@ -275,6 +349,7 @@ pub fn run() {
             open_recent_markdown_file,
             refresh_markdown_file,
             save_markdown_file,
+            save_markdown_file_as,
             take_pending_opened_markdown_file
         ])
         .build(tauri::generate_context!())
@@ -421,5 +496,61 @@ mod tests {
             "# After\n\nSaved."
         );
         let _ = fs::remove_file(path);
+    }
+
+    #[test]
+    fn write_new_markdown_file_creates_new_md_document() {
+        let path = unique_temp_path("created.md");
+
+        let document =
+            write_new_markdown_file(path.clone(), "# Created\n\nBlank start.".to_string())
+                .expect("new markdown file should be saved");
+
+        assert_eq!(
+            document.file_name,
+            path.file_name().unwrap().to_string_lossy()
+        );
+        assert!(document.content.contains("Blank start."));
+        assert_eq!(
+            fs::read_to_string(&path).expect("created markdown should be readable"),
+            "# Created\n\nBlank start."
+        );
+        let _ = fs::remove_file(path);
+    }
+
+    #[test]
+    fn write_new_markdown_file_adds_md_extension_when_missing() {
+        let path_without_extension = unique_temp_path("created-without-extension");
+        let saved_path = path_without_extension.with_extension("md");
+
+        let document =
+            write_new_markdown_file(path_without_extension.clone(), "# Created".to_string())
+                .expect("new markdown file should default to md extension");
+
+        assert_eq!(
+            document.file_name,
+            saved_path.file_name().unwrap().to_string_lossy()
+        );
+        assert!(saved_path.exists());
+        let _ = fs::remove_file(saved_path);
+    }
+
+    #[test]
+    fn write_new_markdown_file_rejects_symlink_before_writing() {
+        let target_path = unique_temp_path("target.txt");
+        let symlink_path = unique_temp_path("link.md");
+        fs::write(&target_path, "keep me").expect("target file should be written");
+        std::os::unix::fs::symlink(&target_path, &symlink_path).expect("symlink should be created");
+
+        let error = write_new_markdown_file(symlink_path.clone(), "# Overwrite".to_string())
+            .expect_err("save-as should reject symlinks before writing");
+
+        assert!(error.contains("符号链接") || error.contains("symlink"));
+        assert_eq!(
+            fs::read_to_string(&target_path).expect("target should remain readable"),
+            "keep me"
+        );
+        let _ = fs::remove_file(symlink_path);
+        let _ = fs::remove_file(target_path);
     }
 }

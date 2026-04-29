@@ -79,6 +79,14 @@ export async function saveMarkdownFile(path: string, content: string): Promise<M
   return invoke<MarkdownDocument>('save_markdown_file', { path, content });
 }
 
+export async function saveMarkdownFileAs(content: string): Promise<MarkdownDocument> {
+  if (!isTauriRuntime()) {
+    throw new Error('另存为只能在桌面 App 中使用');
+  }
+
+  return invoke<MarkdownDocument>('save_markdown_file_as', { content });
+}
+
 export async function openDroppedMarkdownPath(path: string): Promise<MarkdownDocument> {
   if (!isMarkdownFileName(path)) {
     throw new Error('请拖入 .md、.markdown、.mdown 或 .mkd Markdown 文件');

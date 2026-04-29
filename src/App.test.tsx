@@ -90,6 +90,120 @@ describe('App welcome affordance', () => {
     expect(screen.getByText('/Users/zuiyou/notes')).toBeVisible();
   });
 
+  it('navigates back to the welcome page and forward to the opened document', async () => {
+    (window as Window & { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__ = {};
+    invokeMock.mockImplementation((command: string) => {
+      if (command === 'open_markdown_file') {
+        return Promise.resolve({
+          path: '/Users/zuiyou/notes/history.md',
+          fileName: 'history.md',
+          baseDir: '/Users/zuiyou/notes',
+          content: '# History Document\n\nOpened from the home page.',
+          modifiedAtMs: 10,
+          isSample: false,
+        });
+      }
+      return Promise.resolve(null);
+    });
+
+    render(<App />);
+    expect(screen.getByRole('button', { name: '后退' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: '前进' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: '选择 Markdown 文件' })).toBeVisible();
+
+    fireEvent.click(screen.getByRole('button', { name: '选择文件' }));
+
+    expect(await screen.findByRole('heading', { name: 'History Document' })).toBeVisible();
+    expect(screen.getByText('Opened from the home page.')).toBeVisible();
+    expect(screen.getByRole('button', { name: '后退' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: '前进' })).toBeDisabled();
+
+    fireEvent.click(screen.getByRole('button', { name: '后退' }));
+
+    expect(await screen.findByRole('button', { name: '选择 Markdown 文件' })).toBeVisible();
+    expect(screen.queryByRole('heading', { name: 'History Document' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '后退' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: '前进' })).toBeEnabled();
+
+    fireEvent.click(screen.getByRole('button', { name: '前进' }));
+
+    expect(await screen.findByRole('heading', { name: 'History Document' })).toBeVisible();
+    expect(screen.getByRole('button', { name: '后退' })).toBeEnabled();
+  });
+
+  it('starts a new blank Markdown draft from the welcome screen and saves it through Save As', async () => {
+    (window as Window & { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__ = {};
+    invokeMock.mockImplementation((command: string, args?: Record<string, unknown>) => {
+      if (command === 'save_markdown_file_as') {
+        return Promise.resolve({
+          path: '/Users/zuiyou/notes/untitled.md',
+          fileName: 'untitled.md',
+          baseDir: '/Users/zuiyou/notes',
+          content: args?.content,
+          modifiedAtMs: 20,
+          isSample: false,
+        });
+      }
+      return Promise.resolve(null);
+    });
+
+    render(<App />);
+    fireEvent.click(screen.getByRole('button', { name: '新建 Markdown' }));
+
+    const editorContent = await screen.findByRole('textbox', { name: 'Markdown 编辑器' });
+    const editorRoot = editorContent.closest('.cm-editor') as (HTMLElement & {
+      __markdownCodeMirrorView?: {
+        state: { doc: { length: number } };
+        dispatch(spec: { changes: { from: number; to?: number; insert: string } }): void;
+      };
+    }) | null;
+    editorRoot!.__markdownCodeMirrorView!.dispatch({
+      changes: { from: 0, insert: '# Fresh Note\n\nStart here.' },
+    });
+
+    await waitFor(() => expect(screen.getByText('未保存')).toBeVisible());
+    fireEvent.keyDown(window, { key: 's', metaKey: true });
+
+    await waitFor(() =>
+      expect(invokeMock).toHaveBeenCalledWith('save_markdown_file_as', {
+        content: '# Fresh Note\n\nStart here.',
+      }),
+    );
+    expect(await screen.findByText('已保存')).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: '阅读' }));
+    expect(await screen.findByRole('heading', { name: 'Fresh Note' })).toBeVisible();
+  });
+
+  it('can Save As an untouched blank new Markdown draft', async () => {
+    (window as Window & { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__ = {};
+    invokeMock.mockImplementation((command: string, args?: Record<string, unknown>) => {
+      if (command === 'save_markdown_file_as') {
+        return Promise.resolve({
+          path: '/Users/zuiyou/notes/blank.md',
+          fileName: 'blank.md',
+          baseDir: '/Users/zuiyou/notes',
+          content: args?.content,
+          modifiedAtMs: 21,
+          isSample: false,
+        });
+      }
+      return Promise.resolve(null);
+    });
+
+    render(<App />);
+    fireEvent.click(screen.getByRole('button', { name: '新建 Markdown' }));
+    expect(await screen.findByRole('textbox', { name: 'Markdown 编辑器' })).toBeVisible();
+
+    fireEvent.keyDown(window, { key: 's', metaKey: true });
+
+    await waitFor(() =>
+      expect(invokeMock).toHaveBeenCalledWith('save_markdown_file_as', {
+        content: '',
+      }),
+    );
+    expect(await screen.findByText('已保存')).toBeVisible();
+  });
+
   it('reopens a recent file through the native safe-read command', async () => {
     (window as Window & { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__ = {};
     addRecentMarkdownFile({

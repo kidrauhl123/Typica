@@ -1717,4 +1717,75 @@ npm run tauri:build
 
 ### 下一步
 - 仍需在解锁/可截图的 macOS 会话里补 P0-A 真实原生 GUI 验证：checkbox click、Space/Enter、立即 `Cmd+S`、磁盘读回、undo/redo 与截图证据。
+
+## 2026-04-29 13:53 CST — 文件导航历史与空白新建 Markdown
+
+### 背景
+
+用户自测确认现有保存功能、回车换行等编辑基础能力可用，并提出两个下一步可用性需求：
+
+- 打开文件后希望能点“后退”回到刚才看的页面（例如主页），再点“前进”回到文件。
+- 主页除了最近文件外，需要一个“新建 Markdown”入口，可以从空白文档开始编辑。
+
+### 实现
+
+- 采用 TDD 新增两个 App 级回归测试：
+  - `navigates back to the welcome page and forward to the opened document`
+  - `starts a new blank Markdown draft from the welcome screen and saves it through Save As`
+- 在 `App.tsx` 中加入轻量级文档历史栈，记录每个条目的 `document`、`draftContent`、`isDirty` 和当前 `mode`：
+  - 打开文件 / 最近文件 / 拖拽打开会 push 新历史条目。
+  - 后退 / 前进会恢复对应页面和草稿状态。
+  - 自动刷新使用 `replaceHistory`，避免后台刷新污染历史。
+- 顶部工具栏新增低干扰的“后退 / 前进”图标按钮，按可用状态禁用。
+- 主页欢迎卡新增“新建 Markdown”按钮：
+  - 创建 `Untitled.md` pathless 草稿。
+  - 直接进入 CodeMirror edit mode。
+  - 保存时走新的 Save As 路径。
+- 新增前端 `saveMarkdownFileAs(content)`，对应 Rust/Tauri `save_markdown_file_as` command：
+  - 使用原生保存对话框。
+  - 支持 `.md/.markdown/.mdown/.mkd`。
+  - 未输入扩展名时默认补 `.md`。
+  - 写入后复用安全读取流程返回标准 `MarkdownDocument`。
+- Rust 侧新增 `write_new_markdown_file` / `normalized_new_markdown_path`，并补充新建保存的单元测试。
+- 根据独立 code review 追加两处加固：
+  - 新建空白草稿即使内容仍为空，也允许 `Cmd+S` 触发 Save As。
+  - Save As 写入前拒绝符号链接目标，避免 `.md` symlink 指向非 Markdown 文件时被先写入再拒绝。
+
+### 验证
+
+- Targeted RED/GREEN：
+  ```bash
+  npm run test -- src/App.test.tsx -t "navigates back|new blank"
+  ```
+  结果：新增 2 个 tests 通过。
+- 前端完整验证通过：
+  ```bash
+  npm run check
+  npm run test
+  npm run build
+  ```
+  结果：16 个 test files 通过，57 个 tests 通过。
+- WebKit 兼容扫描通过：
+  ```text
+  No risky WebKit tokens found in generated JS chunks
+  ```
+- Rust/Tauri 验证通过：
+  ```bash
+  cargo fmt --manifest-path src-tauri/Cargo.toml --check
+  cargo test --manifest-path src-tauri/Cargo.toml
+  cargo check --manifest-path src-tauri/Cargo.toml
+  npm run tauri:build
+  ```
+  结果：Rust 11 tests 通过，macOS `.app` 打包通过。
+- Browser/dev 视觉与交互 smoke：
+  - `curl -I http://127.0.0.1:5173/` 返回 200。
+  - 首页可见“后退 / 前进”控件和“新建 Markdown”按钮，无明显布局重叠。
+  - 点击“新建 Markdown”后进入 `Untitled.md` 空白 CodeMirror 编辑器，顶部显示“新建 Markdown · 尚未保存”。
+  - 点击“后退”后回到主页，“前进”按钮变为可用。
+  - Browser console 无 JavaScript errors。
+
+### 下一步
+
+- 仍需在解锁/可截图的 macOS 会话中补真实原生 Save As 对话框验证：新建空白 Markdown、输入内容、保存到磁盘、读回文件、切回阅读模式截图。
+- 后续可继续推进更完整的文档会话体验：未保存切换提醒、关闭窗口前提示、最近文件与历史栈的边界行为。
 - 继续推进 P0-B 键盘流与 active-line 稳定性：ArrowUp/ArrowDown、Enter、Backspace/Delete、IME 与 decoration/widget 的协作。

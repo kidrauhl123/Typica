@@ -8,6 +8,7 @@ import {
   readBrowserMarkdownFile,
   refreshMarkdownFile,
   saveMarkdownFile,
+  saveMarkdownFileAs,
   takePendingOpenedMarkdownFile,
 } from './features/file/openMarkdownFile';
 import {
@@ -43,6 +44,26 @@ function firstMarkdownFile(files: FileList) {
   return Array.from(files).find((file) => isMarkdownFileName(file.name)) ?? null;
 }
 
+type AppMode = 'read' | 'edit' | 'source';
+
+type NavigationEntry = {
+  document: MarkdownDocument;
+  draftContent: string;
+  isDirty: boolean;
+  mode: AppMode;
+};
+
+function createUntitledDocument(): MarkdownDocument {
+  return {
+    path: null,
+    fileName: 'Untitled.md',
+    baseDir: null,
+    content: '',
+    modifiedAtMs: null,
+    isSample: false,
+  };
+}
+
 const DEFAULT_AUTO_REFRESH_INTERVAL_MS = 2000;
 
 declare global {
@@ -51,7 +72,7 @@ declare global {
   }
 }
 
-type IconName = 'toc' | 'moon' | 'sun' | 'folder' | 'search' | 'edit' | 'reader';
+type IconName = 'toc' | 'moon' | 'sun' | 'folder' | 'search' | 'edit' | 'reader' | 'back' | 'forward';
 
 function ChromeIcon({ name, ...props }: { name: IconName } & SVGProps<SVGSVGElement>) {
   const paths: Record<IconName, ReactNode> = {
@@ -101,6 +122,8 @@ function ChromeIcon({ name, ...props }: { name: IconName } & SVGProps<SVGSVGElem
         <path d="M9 12.5h4.8" />
       </>
     ),
+    back: <path d="m15 5-7 7 7 7" />,
+    forward: <path d="m9 5 7 7-7 7" />,
   };
 
   return (
@@ -111,14 +134,20 @@ function ChromeIcon({ name, ...props }: { name: IconName } & SVGProps<SVGSVGElem
 }
 
 function ReaderApp() {
+  const initialNavigationEntry = useMemo<NavigationEntry>(
+    () => ({ document: sampleDocument, draftContent: sampleDocument.content, isDirty: false, mode: 'read' }),
+    [],
+  );
   const [document, setDocument] = useState<MarkdownDocument>(sampleDocument);
+  const documentRef = useRef(sampleDocument);
   const [recentFiles, setRecentFiles] = useState<RecentMarkdownFile[]>(() => readRecentMarkdownFiles());
   const [tocVisible, setTocVisible] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [dropActive, setDropActive] = useState(false);
   const [topChromeHidden, setTopChromeHidden] = useState(false);
-  const [mode, setMode] = useState<'read' | 'edit' | 'source'>('read');
+  const [mode, setMode] = useState<AppMode>('read');
+  const modeRef = useRef<AppMode>('read');
   const [draftContent, setDraftContent] = useState(sampleDocument.content);
   const [isDirty, setIsDirty] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
@@ -126,6 +155,9 @@ function ReaderApp() {
   const isDirtyRef = useRef(false);
   const isSavingRef = useRef(false);
   const [searchOpen, setSearchOpen] = useState(false);
+  const navigationEntriesRef = useRef<NavigationEntry[]>([initialNavigationEntry]);
+  const navigationIndexRef = useRef(0);
+  const [navigationState, setNavigationState] = useState({ entries: [initialNavigationEntry], index: 0 });
   const [searchQuery, setSearchQuery] = useState('');
   const [searchMatchCount, setSearchMatchCount] = useState(0);
   const [activeSearchIndex, setActiveSearchIndex] = useState(0);
@@ -141,35 +173,58 @@ function ReaderApp() {
   const tocLabel = tocVisible ? '隐藏目录' : '显示目录';
   const themeLabel = theme === 'dark' ? '切换到浅色主题' : '切换到深色主题';
   const themeIcon = theme === 'dark' ? 'sun' : 'moon';
+  const canGoBack = navigationState.index > 0;
+  const canGoForward = navigationState.index < navigationState.entries.length - 1;
+  const canSave = isDirty || (!document.path && !document.isSample);
+  const documentSubtitle = document.isSample
+    ? '主页 · 可拖入 Markdown 打开'
+    : document.path ?? '新建 Markdown · 尚未保存';
 
   const showError = useCallback((event: unknown) => {
     setError(event instanceof Error ? event.message : String(event));
   }, []);
 
-  const updateDraftContent = useCallback(
-    (nextContent: string) => {
-      const nextDirty = nextContent !== document.content;
-      draftContentRef.current = nextContent;
-      isDirtyRef.current = nextDirty;
-      setDraftContent(nextContent);
-      setIsDirty(nextDirty);
-    },
-    [document.content],
+  const publishNavigationState = useCallback((entries: NavigationEntry[], index: number) => {
+    navigationEntriesRef.current = entries;
+    navigationIndexRef.current = index;
+    setNavigationState({ entries, index });
+  }, []);
+
+  const currentNavigationEntry = useCallback(
+    (overrides: Partial<NavigationEntry> = {}): NavigationEntry => ({
+      document: documentRef.current,
+      draftContent: draftContentRef.current,
+      isDirty: isDirtyRef.current,
+      mode: modeRef.current,
+      ...overrides,
+    }),
+    [],
   );
 
-  const loadDocument = useCallback(
+  const syncCurrentNavigationEntry = useCallback(
+    (overrides: Partial<NavigationEntry> = {}) => {
+      const entries = [...navigationEntriesRef.current];
+      entries[navigationIndexRef.current] = currentNavigationEntry(overrides);
+      navigationEntriesRef.current = entries;
+    },
+    [currentNavigationEntry],
+  );
+
+  const applyNavigationEntry = useCallback(
     (
-      nextDocument: MarkdownDocument,
-      options: { scrollToTop?: boolean; announceRefresh?: boolean } = {},
+      entry: NavigationEntry,
+      options: { scrollToTop?: boolean; announceRefresh?: boolean; updateRecent?: boolean } = {},
     ) => {
-      setDocument(nextDocument);
-      draftContentRef.current = nextDocument.content;
-      isDirtyRef.current = false;
-      setDraftContent(nextDocument.content);
-      setIsDirty(false);
-      setMode('read');
+      documentRef.current = entry.document;
+      modeRef.current = entry.mode;
+      draftContentRef.current = entry.draftContent;
+      isDirtyRef.current = entry.isDirty;
+      setDocument(entry.document);
+      setDraftContent(entry.draftContent);
+      setIsDirty(entry.isDirty);
+      setMode(entry.mode);
       setSearchQuery('');
-      setRecentFiles(addRecentMarkdownFile(nextDocument));
+      if (options.updateRecent) setRecentFiles(addRecentMarkdownFile(entry.document));
       setError(null);
       setDropActive(false);
 
@@ -185,6 +240,50 @@ function ReaderApp() {
       }
     },
     [],
+  );
+
+  const updateDraftContent = useCallback(
+    (nextContent: string) => {
+      const nextDirty = nextContent !== document.content;
+      draftContentRef.current = nextContent;
+      isDirtyRef.current = nextDirty;
+      setDraftContent(nextContent);
+      setIsDirty(nextDirty);
+      syncCurrentNavigationEntry({ draftContent: nextContent, isDirty: nextDirty });
+    },
+    [document.content, syncCurrentNavigationEntry],
+  );
+
+  const loadDocument = useCallback(
+    (
+      nextDocument: MarkdownDocument,
+      options: { scrollToTop?: boolean; announceRefresh?: boolean; replaceHistory?: boolean } = {},
+    ) => {
+      const previousEntry = currentNavigationEntry();
+      const nextEntry: NavigationEntry = {
+        document: nextDocument,
+        draftContent: nextDocument.content,
+        isDirty: false,
+        mode: 'read',
+      };
+      applyNavigationEntry(nextEntry, {
+        scrollToTop: options.scrollToTop,
+        announceRefresh: options.announceRefresh,
+        updateRecent: true,
+      });
+
+      const entries = [...navigationEntriesRef.current];
+      if (options.replaceHistory) {
+        entries[navigationIndexRef.current] = nextEntry;
+        publishNavigationState(entries, navigationIndexRef.current);
+        return;
+      }
+
+      entries[navigationIndexRef.current] = previousEntry;
+      const nextEntries = [...entries.slice(0, navigationIndexRef.current + 1), nextEntry];
+      publishNavigationState(nextEntries, nextEntries.length - 1);
+    },
+    [applyNavigationEntry, currentNavigationEntry, publishNavigationState],
   );
 
   async function handleOpenFile() {
@@ -212,6 +311,34 @@ function ReaderApp() {
     setRecentFiles(removeRecentMarkdownFile(recentFile.path));
   }
 
+  const navigateHistory = useCallback(
+    (direction: -1 | 1) => {
+      const nextIndex = navigationIndexRef.current + direction;
+      const entries = [...navigationEntriesRef.current];
+      if (nextIndex < 0 || nextIndex >= entries.length) return;
+
+      entries[navigationIndexRef.current] = currentNavigationEntry();
+      const nextEntry = entries[nextIndex];
+      applyNavigationEntry(nextEntry);
+      publishNavigationState(entries, nextIndex);
+    },
+    [applyNavigationEntry, currentNavigationEntry, publishNavigationState],
+  );
+
+  const handleNewMarkdown = useCallback(() => {
+    const nextEntry: NavigationEntry = {
+      document: createUntitledDocument(),
+      draftContent: '',
+      isDirty: false,
+      mode: 'edit',
+    };
+    const entries = [...navigationEntriesRef.current];
+    entries[navigationIndexRef.current] = currentNavigationEntry();
+    const nextEntries = [...entries.slice(0, navigationIndexRef.current + 1), nextEntry];
+    applyNavigationEntry(nextEntry);
+    publishNavigationState(nextEntries, nextEntries.length - 1);
+  }, [applyNavigationEntry, currentNavigationEntry, publishNavigationState]);
+
   const handleTocNavigate = useCallback(() => {
     tocJumpHideUntilRef.current = Date.now() + 900;
     setTopChromeHidden(true);
@@ -222,30 +349,50 @@ function ReaderApp() {
     window.setTimeout(() => setStatusMessage(null), 1600);
   }, []);
 
+  const changeMode = useCallback(
+    (nextMode: AppMode) => {
+      modeRef.current = nextMode;
+      setMode(nextMode);
+      syncCurrentNavigationEntry({ mode: nextMode });
+      if (nextMode !== 'read') {
+        setSearchOpen(false);
+        setSearchQuery('');
+      }
+    },
+    [syncCurrentNavigationEntry],
+  );
+
   const handleSave = useCallback(async () => {
     if (isSavingRef.current) return;
     const latestDraftContent = draftContentRef.current;
     const latestDirty = isDirtyRef.current || latestDraftContent !== document.content;
-    if (!latestDirty) {
+    const shouldSaveAsPathlessDraft = !document.path && !document.isSample;
+    if (!latestDirty && !shouldSaveAsPathlessDraft) {
       showStatus('没有需要保存的修改');
       return;
     }
-    if (!document.path || document.isSample) {
-      setError('示例文档或浏览器临时文件不能直接保存，请先打开一个本地 Markdown 文件');
-      return;
-    }
-
+    let savedDocument: MarkdownDocument;
     isSavingRef.current = true;
     setIsSaving(true);
     setError(null);
     try {
-      const savedDocument = await saveMarkdownFile(document.path, latestDraftContent);
-      setDocument(savedDocument);
+      if (document.path && !document.isSample) {
+        savedDocument = await saveMarkdownFile(document.path, latestDraftContent);
+      } else if (!document.isSample) {
+        savedDocument = await saveMarkdownFileAs(latestDraftContent);
+      } else {
+        setError('示例文档不能直接保存，请先新建或打开一个本地 Markdown 文件');
+        return;
+      }
+
+      documentRef.current = savedDocument;
       draftContentRef.current = savedDocument.content;
       isDirtyRef.current = false;
+      setDocument(savedDocument);
       setDraftContent(savedDocument.content);
       setIsDirty(false);
       setRecentFiles(addRecentMarkdownFile(savedDocument));
+      syncCurrentNavigationEntry({ document: savedDocument, draftContent: savedDocument.content, isDirty: false });
       showStatus('已保存');
     } catch (event) {
       showError(event);
@@ -253,7 +400,7 @@ function ReaderApp() {
       isSavingRef.current = false;
       setIsSaving(false);
     }
-  }, [document.content, document.isSample, document.path, showError, showStatus]);
+  }, [document.content, document.isSample, document.path, showError, showStatus, syncCurrentNavigationEntry]);
 
   const navigateSearch = useCallback(
     (direction: 1 | -1) => {
@@ -322,7 +469,7 @@ function ReaderApp() {
 
       if (event.key.toLocaleLowerCase() === 'f') {
         event.preventDefault();
-        setMode('read');
+        changeMode('read');
         setSearchOpen(true);
         setTopChromeHidden(false);
       }
@@ -335,7 +482,7 @@ function ReaderApp() {
 
     window.addEventListener('keydown', handleGlobalKeyDown);
     return () => window.removeEventListener('keydown', handleGlobalKeyDown);
-  }, [handleSave]);
+  }, [changeMode, handleSave]);
 
   useEffect(() => {
     const root = articleRef.current;
@@ -416,7 +563,7 @@ function ReaderApp() {
       try {
         const refreshedDocument = await refreshMarkdownFile(currentPath, document.modifiedAtMs);
         if (!disposed && refreshedDocument) {
-          loadDocument(refreshedDocument, { scrollToTop: false, announceRefresh: true });
+          loadDocument(refreshedDocument, { scrollToTop: false, announceRefresh: true, replaceHistory: true });
         }
       } catch (event) {
         if (!disposed) {
@@ -475,32 +622,45 @@ function ReaderApp() {
           <span className="brand-mark">M</span>
           <div>
             <strong>{document.fileName}</strong>
-            <span>{document.isSample ? '示例文档 · 可拖入 Markdown 打开' : document.path ?? '本地文件'}</span>
+            <span>{documentSubtitle}</span>
           </div>
         </div>
 
         <div className="top-actions">
           <button
             type="button"
+            className="icon-button history-button"
+            aria-label="后退"
+            title="后退"
+            disabled={!canGoBack}
+            onClick={() => navigateHistory(-1)}
+          >
+            <ChromeIcon name="back" className="chrome-icon" />
+          </button>
+          <button
+            type="button"
+            className="icon-button history-button"
+            aria-label="前进"
+            title="前进"
+            disabled={!canGoForward}
+            onClick={() => navigateHistory(1)}
+          >
+            <ChromeIcon name="forward" className="chrome-icon" />
+          </button>
+          <button
+            type="button"
             className="icon-button mode-toggle"
             aria-label={mode !== 'read' ? '阅读' : '编辑'}
             title={mode !== 'read' ? '阅读模式' : '编辑模式'}
             onClick={() => {
-              setMode((value) => {
-                const nextMode = value === 'read' ? 'edit' : 'read';
-                if (nextMode === 'edit') {
-                  setSearchOpen(false);
-                  setSearchQuery('');
-                }
-                return nextMode;
-              });
+              changeMode(modeRef.current === 'read' ? 'edit' : 'read');
             }}
           >
             <ChromeIcon name={mode !== 'read' ? 'reader' : 'edit'} className="chrome-icon" />
           </button>
           {isDirty ? <span className="dirty-indicator">未保存</span> : null}
           {mode !== 'read' ? (
-            <button type="button" className="save-button" disabled={!isDirty || isSaving} onClick={() => void handleSave()}>
+            <button type="button" className="save-button" disabled={!canSave || isSaving} onClick={() => void handleSave()}>
               {isSaving ? '保存中' : '保存'}
             </button>
           ) : null}
@@ -511,7 +671,7 @@ function ReaderApp() {
             aria-pressed={searchOpen}
             title="搜索 · Cmd+F"
             onClick={() => {
-              setMode('read');
+              changeMode('read');
               setSearchOpen((value) => !value);
               setTopChromeHidden(false);
             }}
@@ -603,6 +763,9 @@ function ReaderApp() {
             <div className="welcome-actions">
               <button type="button" className="primary-button welcome-primary" onClick={handleOpenFile}>
                 选择 Markdown 文件
+              </button>
+              <button type="button" className="secondary-button" onClick={handleNewMarkdown}>
+                新建 Markdown
               </button>
               <span>支持 .md / .markdown / .mdown / .mkd，当前限制 10MB</span>
             </div>
