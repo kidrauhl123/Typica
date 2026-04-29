@@ -377,6 +377,42 @@ function inlineMarkdownDecorations(text: string) {
   };
 }
 
+type FencedCodeBlock = {
+  startLine: number;
+  endLine: number;
+};
+
+function fencedCodeBlocks(view: EditorView): FencedCodeBlock[] {
+  const blocks: FencedCodeBlock[] = [];
+  let openBlock: { startLine: number; marker: string } | null = null;
+
+  for (let lineNumber = 1; lineNumber <= view.state.doc.lines; lineNumber += 1) {
+    const text = view.state.doc.line(lineNumber).text.trim();
+    const fence = /^(?<marker>```|~~~)/.exec(text);
+    if (!fence?.groups?.marker) continue;
+
+    if (!openBlock) {
+      openBlock = { startLine: lineNumber, marker: fence.groups.marker };
+      continue;
+    }
+
+    if (fence.groups.marker === openBlock.marker) {
+      blocks.push({ startLine: openBlock.startLine, endLine: lineNumber });
+      openBlock = null;
+    }
+  }
+
+  if (openBlock) {
+    blocks.push({ startLine: openBlock.startLine, endLine: view.state.doc.lines });
+  }
+
+  return blocks;
+}
+
+function codeBlockForLine(lineNumber: number, blocks: FencedCodeBlock[]) {
+  return blocks.find((block) => lineNumber >= block.startLine && lineNumber <= block.endLine) ?? null;
+}
+
 function cursorIsInsideRange(cursorOffset: number, range: { from?: number; to?: number }) {
   if (range.from === undefined || range.to === undefined) return false;
   return cursorOffset >= range.from && cursorOffset <= range.to;
@@ -388,12 +424,25 @@ function buildLivePreviewDecorations(view: EditorView) {
   const activeLine = view.state.doc.lineAt(activeSelectionHead);
   const activeLineNumber = activeLine.number;
   const activeLineCursorOffset = activeSelectionHead - activeLine.from;
+  const codeBlocks = fencedCodeBlocks(view);
+  const activeCodeBlock = codeBlockForLine(activeLineNumber, codeBlocks);
 
   for (const { from, to } of view.visibleRanges) {
     for (let position = from; position <= to; ) {
       const line = view.state.doc.lineAt(position);
-      const classes = markdownLineClasses(line.text);
+      let classes = markdownLineClasses(line.text);
       const isActiveLine = line.number === activeLineNumber;
+      const codeBlock = codeBlockForLine(line.number, codeBlocks);
+      if (codeBlock) {
+        const isFenceLine = line.number === codeBlock.startLine || line.number === codeBlock.endLine;
+        const isActiveCodeBlock = activeCodeBlock === codeBlock;
+        classes = classes.filter((className) => className !== 'cm-md-paragraph');
+        classes.push(
+          'cm-md-code-block',
+          isFenceLine ? 'cm-md-code-fence-marker' : 'cm-md-code-block-body',
+          isActiveCodeBlock ? 'cm-md-code-block-active' : 'cm-md-code-block-inactive',
+        );
+      }
       if (isActiveLine) classes.push('cm-md-active-line');
 
       if (classes.length > 0) {

@@ -456,6 +456,45 @@ describe('App welcome affordance', () => {
     expect(document.querySelector('.cm-md-heading-1')).not.toHaveClass('cm-md-active-line');
   });
 
+  it('treats fenced code as one Live Preview block that collapses outside the cursor block', async () => {
+    render(<App />);
+
+    fireEvent.click(screen.getByRole('button', { name: '编辑' }));
+
+    const editorContent = await screen.findByRole('textbox', { name: 'Markdown 编辑器' });
+    const editorRoot = editorContent.closest('.cm-editor') as (HTMLElement & {
+      __markdownCodeMirrorView?: {
+        state: { doc: { length: number; line(number: number): { from: number; text: string } } };
+        dispatch(spec: { changes?: { from: number; to?: number; insert: string }; selection?: { anchor: number } }): void;
+      };
+    }) | null;
+    const view = editorRoot!.__markdownCodeMirrorView!;
+
+    view.dispatch({
+      changes: {
+        from: 0,
+        to: view.state.doc.length,
+        insert: '# Code Demo\n\n```ts\nconst ok = true\nconsole.log(ok)\n```\n\nPlain paragraph',
+      },
+    });
+
+    const paragraphLine = view.state.doc.line(8);
+    view.dispatch({ selection: { anchor: paragraphLine.from } });
+
+    await waitFor(() => expect(document.querySelector('.cm-md-active-line')).toHaveTextContent('Plain paragraph'));
+    expect(document.querySelectorAll('.cm-md-code-block')).toHaveLength(4);
+    expect(document.querySelectorAll('.cm-md-code-block-inactive')).toHaveLength(4);
+    expect(document.querySelectorAll('.cm-md-code-fence-marker.cm-md-code-block-inactive')).toHaveLength(2);
+    expect(document.querySelectorAll('.cm-md-code-block-body.cm-md-code-block-inactive')).toHaveLength(2);
+
+    const codeLine = view.state.doc.line(4);
+    view.dispatch({ selection: { anchor: codeLine.from + codeLine.text.indexOf('ok') } });
+
+    await waitFor(() => expect(document.querySelector('.cm-md-active-line')).toHaveTextContent('const ok = true'));
+    expect(document.querySelectorAll('.cm-md-code-block-active')).toHaveLength(4);
+    expect(document.querySelectorAll('.cm-md-code-block-inactive')).toHaveLength(0);
+  });
+
   it('adds inline Live Preview decorations for emphasis, code, and links', async () => {
     render(<App />);
 

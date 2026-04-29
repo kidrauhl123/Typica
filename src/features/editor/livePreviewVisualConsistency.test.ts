@@ -41,6 +41,15 @@ describe('CodeMirror Live Preview visual consistency', () => {
     expect(appCss).toContain('.markdown-codemirror-host .cm-line {\n  padding: 0;\n  font-family: inherit;\n  font-size: inherit;\n  line-height: inherit;\n  letter-spacing: inherit;\n}');
   });
 
+  it('styles inactive fenced code blocks as rendered code cards while active blocks remain editable', () => {
+    const appCss = readCss('app.css');
+
+    expect(appCss).toContain('.markdown-codemirror-host .cm-md-code-block {\n  font-family: \'SF Mono\', \'JetBrains Mono\', ui-monospace, monospace;\n  font-size: 0.88rem;\n  line-height: 1.65;\n}');
+    expect(appCss).toContain('.markdown-codemirror-host .cm-md-code-block-inactive.cm-md-code-block-body {\n  background: var(--code-bg);\n  color: var(--text-primary);\n}');
+    expect(appCss).toContain('.markdown-codemirror-host .cm-md-code-block-inactive.cm-md-code-fence-marker {\n  height: 0;\n  overflow: hidden;\n  font-size: 0;\n  line-height: 0;\n  opacity: 0;\n}');
+    expect(appCss).toContain('.markdown-codemirror-host .cm-md-code-block-active {\n  background: color-mix(in srgb, var(--code-bg), transparent 28%);\n}');
+  });
+
   it('collapses inactive Markdown syntax so edited text aligns with reading output', () => {
     const appCss = readCss('app.css');
 

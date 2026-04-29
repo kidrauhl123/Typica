@@ -741,6 +741,29 @@ button {
   line-height: 1.78;
 }
 
+.markdown-codemirror-host .cm-md-code-block {
+  font-family: 'SF Mono', 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 0.88rem;
+  line-height: 1.65;
+}
+
+.markdown-codemirror-host .cm-md-code-block-inactive.cm-md-code-block-body {
+  background: var(--code-bg);
+  color: var(--text-primary);
+}
+
+.markdown-codemirror-host .cm-md-code-block-inactive.cm-md-code-fence-marker {
+  height: 0;
+  overflow: hidden;
+  font-size: 0;
+  line-height: 0;
+  opacity: 0;
+}
+
+.markdown-codemirror-host .cm-md-code-block-active {
+  background: color-mix(in srgb, var(--code-bg), transparent 28%);
+}
+
 .markdown-codemirror-host .cm-md-table,
 .markdown-codemirror-host .cm-md-code-fence {
   font-family: 'SF Mono', 'JetBrains Mono', ui-monospace, monospace;

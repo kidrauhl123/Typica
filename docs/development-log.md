@@ -2080,3 +2080,51 @@ git diff --check
 ### 后续
 
 行内 Live Preview 已从“行级展开”推进到“范围级展开”。下一步建议继续处理块级预览：列表缩进/marker、代码块非活动态渲染、表格/图片块级预览，以及更完整的当前块展开机制。
+
+
+## 2026-04-29 20:54 CST — Live Preview 代码块按块级预览
+
+### 目标
+
+继续推进 Obsidian-like Live Preview：从上一轮“行内语法按光标范围展开”继续扩展到块级 Markdown。优先处理 fenced code block，让非光标所在代码块更接近阅读态代码卡片，只有光标进入代码块时才回到源码编辑状态。
+
+### 变更
+
+- 新增 App 级回归测试：覆盖 fenced code block 作为一个整体 block 被识别。
+- CodeMirror Live Preview 增加 fenced code block 扫描：
+  - 支持 ``` 和 ~~~ fence；
+  - 识别起止 fence；
+  - 光标位于代码块内部时，整个代码块标记为 active；
+  - 光标位于代码块外部时，整个代码块标记为 inactive。
+- 新增 block-level class：
+  - `cm-md-code-block`
+  - `cm-md-code-block-body`
+  - `cm-md-code-fence-marker`
+  - `cm-md-code-block-active`
+  - `cm-md-code-block-inactive`
+- 非活动代码块隐藏 fence marker 行，代码内容行使用阅读态 code block 的 monospace 字号/行高和 `var(--code-bg)` 背景。
+- 活动代码块保留源码编辑感，用轻量背景提示当前编辑块。
+- 新增 CSS 回归测试，锁定 inactive code block 与 rendered code card 的基础视觉约束。
+
+### 验证
+
+```bash
+export PATH=/Users/zuiyou/.nvm/versions/node/v24.15.0/bin:$HOME/.cargo/bin:$PATH
+npm run check
+npm run test
+npm run build
+cargo test --manifest-path src-tauri/Cargo.toml
+git diff --check
+```
+
+结果：
+
+- TypeScript check 通过。
+- Vitest：17 个测试文件、63 个测试全部通过。
+- Vite production build 通过。
+- Rust 测试：11 个通过。
+- `git diff --check` 通过。
+
+### 后续
+
+下一步继续块级预览：列表缩进/marker 对齐、表格 inactive preview、图片块级预览，以及最终把“当前行”升级成更完整的“当前块展开”。
