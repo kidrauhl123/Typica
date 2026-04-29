@@ -1998,3 +1998,42 @@ codesign --force --deep --sign - /Applications/Typica.app
 ### 注意
 
 Ad-hoc 签名不是 Apple Developer ID 公证，Gatekeeper 首次打开仍可能提示风险；但它能避免“完全未签名”导致的 LaunchServices `launch-disabled`，让 Finder/Open With 更稳定识别 Typica。
+
+
+## 2026-04-29 19:54 CST — 编辑/阅读视觉一致性第一轮
+
+### 用户反馈
+
+用户明确指出 Typica 的目标不是普通的编辑/阅读双模式，而是接近 Obsidian 的所见即所得：编辑模式与阅读模式的文本格式应几乎完全一致。当前 CodeMirror 编辑态和阅读态在字号、标题比例、行高、页面边框、语法标记可见性上仍有明显差异。
+
+### 变更
+
+- 新增 `src/features/editor/livePreviewVisualConsistency.test.ts`，用回归测试锁定 Live Preview 与阅读态的基础视觉约束。
+- CodeMirror 编辑面板去掉独立卡片/textarea 感：无边框、无阴影、透明背景，回到同一页宽和同一版心。
+- 编辑态正文统一为阅读态字体栈、字号、行高、字距：
+  - `ui-serif, 'Songti SC', 'Noto Serif CJK SC', 'Iowan Old Style', Georgia, serif`
+  - `17px`
+  - `line-height: 1.78`
+- 编辑态 H1/H2/H3/H4-H6 的字号、间距、字重、行高向阅读态收敛，避免原先 H1/H2 在编辑模式中过大。
+- H2 增加与阅读态一致的下边框。
+- blockquote/list 的间距和行高向阅读态收敛。
+- 非当前行的 Markdown 语法标记进一步折叠：标题 `#`、加粗/链接等标记、链接/图片目标地址在非活动行 `font-size: 0; opacity: 0;`，当前行仍显示 Markdown 源码，接近 Obsidian 的“光标所在行显示语法，其它行近似阅读结果”。
+
+### 验证
+
+```bash
+export PATH=/Users/zuiyou/.nvm/versions/node/v24.15.0/bin:$HOME/.cargo/bin:$PATH
+npm run check
+npm run test
+npm run build
+```
+
+结果：
+
+- TypeScript check 通过。
+- Vitest：17 个测试文件、60 个测试全部通过。
+- Vite production build 通过。
+
+### 后续
+
+这只是 Obsidian-like 所见即所得的第一轮视觉对齐。下一步需要继续做结构级一致性：列表缩进/marker、代码块渲染、表格/图片在编辑态的块级预览、光标行展开与非光标行折叠的更精细行为。

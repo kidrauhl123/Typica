@@ -599,11 +599,14 @@ button {
 }
 
 .codemirror-editor-panel {
-  overflow: hidden;
-  border: 1px solid color-mix(in srgb, var(--border-subtle), transparent 24%);
-  border-radius: 22px;
-  background: color-mix(in srgb, var(--page-bg), transparent 6%);
-  box-shadow: var(--shadow-soft);
+  grid-column: 1;
+  width: 100%;
+  min-height: calc(100vh - 170px);
+  overflow: visible;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
 }
 
 .markdown-codemirror-host {
@@ -614,15 +617,16 @@ button {
   min-height: calc(100vh - 170px);
   background: transparent;
   color: var(--text-primary);
-  font-family: Charter, 'Iowan Old Style', 'Palatino Linotype', 'PingFang SC', 'Songti SC', serif;
-  font-size: 1.02rem;
-  line-height: 1.86;
+  font-family: ui-serif, 'Songti SC', 'Noto Serif CJK SC', 'Iowan Old Style', Georgia, serif;
+  font-size: 17px;
+  line-height: 1.78;
+  letter-spacing: 0.005em;
   outline: none;
 }
 
 .markdown-codemirror-host .cm-scroller {
   min-height: calc(100vh - 170px);
-  padding: 26px 28px;
+  padding: 0;
   overflow: auto;
   font-family: inherit;
 }
@@ -646,35 +650,46 @@ button {
 }
 
 .markdown-codemirror-host .cm-md-heading-1 {
-  margin: 0.28em 0 0.58em;
-  font-family: 'SF Pro Display', 'PingFang SC', 'Noto Sans CJK SC', -apple-system, BlinkMacSystemFont, sans-serif;
-  font-size: clamp(2.35rem, 4.8vw, 4.25rem);
+  margin: 0 0 2.1rem;
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'PingFang SC', 'Noto Sans CJK SC', sans-serif;
+  font-size: clamp(2.1rem, 5vw, 3.05rem);
   font-weight: 760;
-  letter-spacing: -0.055em;
-  line-height: 1.1;
+  letter-spacing: -0.025em;
+  line-height: 1.12;
 }
 
 .markdown-codemirror-host .cm-md-heading-2 {
-  margin: 1.1em 0 0.42em;
-  font-family: 'SF Pro Display', 'PingFang SC', 'Noto Sans CJK SC', -apple-system, BlinkMacSystemFont, sans-serif;
-  font-size: clamp(1.72rem, 3.2vw, 2.5rem);
-  font-weight: 730;
-  letter-spacing: -0.035em;
-  line-height: 1.16;
+  margin: 3.25rem 0 1rem;
+  padding-bottom: 0.4rem;
+  border-bottom: 1px solid var(--border-subtle);
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'PingFang SC', 'Noto Sans CJK SC', sans-serif;
+  font-size: 1.55rem;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  line-height: 1.35;
 }
 
 .markdown-codemirror-host .cm-md-heading-3,
 .markdown-codemirror-host .cm-md-heading-4,
 .markdown-codemirror-host .cm-md-heading-5,
 .markdown-codemirror-host .cm-md-heading-6 {
-  margin: 1em 0 0.35em;
-  font-family: 'SF Pro Display', 'PingFang SC', 'Noto Sans CJK SC', -apple-system, BlinkMacSystemFont, sans-serif;
-  font-weight: 720;
-  line-height: 1.24;
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'PingFang SC', 'Noto Sans CJK SC', sans-serif;
+  font-weight: 700;
+  letter-spacing: -0.025em;
 }
 
 .markdown-codemirror-host .cm-md-heading-3 {
-  font-size: 1.34rem;
+  margin: 2.3rem 0 0.75rem;
+  font-size: 1.2rem;
+  line-height: 1.42;
+}
+
+.markdown-codemirror-host .cm-md-heading-4,
+.markdown-codemirror-host .cm-md-heading-5,
+.markdown-codemirror-host .cm-md-heading-6 {
+  margin: 1.8rem 0 0.55rem;
+  color: var(--text-secondary);
+  font-size: 1rem;
 }
 
 .markdown-codemirror-host .cm-md-active-line {
@@ -696,24 +711,26 @@ button {
 
 .markdown-codemirror-host .cm-md-inactive-marker {
   color: color-mix(in srgb, var(--text-muted), transparent 58%);
-  opacity: 0.46;
+  opacity: 0;
 }
 
 .markdown-codemirror-host .cm-md-heading-marker.cm-md-inactive-marker {
   color: color-mix(in srgb, var(--text-muted), transparent 64%);
-  opacity: 0.38;
+  font-size: 0;
+  opacity: 0;
 }
 
 .markdown-codemirror-host .cm-md-blockquote {
-  border-left: 3px solid color-mix(in srgb, var(--accent), transparent 45%);
-  padding-left: 0.9rem;
+  margin: 1.85rem 0;
+  padding: 1rem 1.25rem;
+  border-left: 3px solid var(--accent);
+  border-radius: 0 14px 14px 0;
+  background: var(--blockquote-bg);
   color: var(--text-secondary);
-  font-style: italic;
 }
 
 .markdown-codemirror-host .cm-md-list {
-  padding-left: 0.25rem;
-  line-height: 1.82;
+  line-height: 1.78;
 }
 
 .markdown-codemirror-host .cm-md-table,
@@ -745,7 +762,8 @@ button {
 
 .markdown-codemirror-host .cm-md-inline-marker.cm-md-inactive-marker {
   color: color-mix(in srgb, var(--text-muted), transparent 66%);
-  opacity: 0.4;
+  font-size: 0;
+  opacity: 0;
 }
 
 .markdown-codemirror-host .cm-md-strong {
@@ -781,12 +799,14 @@ button {
   font-size: 0.9em;
 }
 
-.markdown-codemirror-host .cm-md-link-destination.cm-md-inactive-destination {
-  color: color-mix(in srgb, var(--text-muted), transparent 62%);
-  opacity: 0.46;
+.markdown-codemirror-host .cm-md-link-destination.cm-md-inactive-destination,
+.markdown-codemirror-host .cm-md-image-destination.cm-md-inactive-destination {
+  font-size: 0;
+  opacity: 0;
 }
 
-.markdown-codemirror-host .cm-md-link-destination.cm-md-active-destination {
+.markdown-codemirror-host .cm-md-link-destination.cm-md-active-destination,
+.markdown-codemirror-host .cm-md-image-destination.cm-md-active-destination {
   color: color-mix(in srgb, var(--text-muted), transparent 10%);
   opacity: 1;
 }

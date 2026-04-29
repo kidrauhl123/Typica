@@ -1,0 +1,43 @@
+// @vitest-environment node
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+
+function readCss(relativePath: string) {
+  return readFileSync(new URL(`../../styles/${relativePath}`, import.meta.url), 'utf8');
+}
+
+describe('CodeMirror Live Preview visual consistency', () => {
+  it('uses the same reading typography scale as rendered Markdown', () => {
+    const markdownCss = readCss('markdown.css');
+    const appCss = readCss('app.css');
+
+    expect(markdownCss).toContain("font-family: ui-serif, 'Songti SC', 'Noto Serif CJK SC', 'Iowan Old Style', Georgia, serif;");
+    expect(markdownCss).toContain('font-size: 17px;');
+    expect(markdownCss).toContain('line-height: 1.78;');
+    expect(markdownCss).toContain('font-size: clamp(2.1rem, 5vw, 3.05rem);');
+    expect(markdownCss).toContain('font-size: 1.55rem;');
+    expect(markdownCss).toContain('font-size: 1.2rem;');
+
+    expect(appCss).toContain("font-family: ui-serif, 'Songti SC', 'Noto Serif CJK SC', 'Iowan Old Style', Georgia, serif;");
+    expect(appCss).toContain('font-size: 17px;');
+    expect(appCss).toContain('line-height: 1.78;');
+    expect(appCss).toContain('font-size: clamp(2.1rem, 5vw, 3.05rem);');
+    expect(appCss).toContain('font-size: 1.55rem;');
+    expect(appCss).toContain('font-size: 1.2rem;');
+  });
+
+  it('keeps the edit surface page-like instead of a separate textarea/card', () => {
+    const appCss = readCss('app.css');
+
+    expect(appCss).toContain('.codemirror-editor-panel {\n  grid-column: 1;\n  width: 100%;\n  min-height: calc(100vh - 170px);\n  overflow: visible;\n  border: 0;\n  border-radius: 0;\n  background: transparent;\n  box-shadow: none;\n}');
+    expect(appCss).toContain('caret-color: var(--accent-strong);');
+  });
+
+  it('collapses inactive Markdown syntax so edited text aligns with reading output', () => {
+    const appCss = readCss('app.css');
+
+    expect(appCss).toContain('.markdown-codemirror-host .cm-md-inline-marker.cm-md-inactive-marker {\n  color: color-mix(in srgb, var(--text-muted), transparent 66%);\n  font-size: 0;\n  opacity: 0;\n}');
+    expect(appCss).toContain('.markdown-codemirror-host .cm-md-heading-marker.cm-md-inactive-marker {\n  color: color-mix(in srgb, var(--text-muted), transparent 64%);\n  font-size: 0;\n  opacity: 0;\n}');
+    expect(appCss).toContain('.markdown-codemirror-host .cm-md-link-destination.cm-md-inactive-destination,\n.markdown-codemirror-host .cm-md-image-destination.cm-md-inactive-destination {\n  font-size: 0;\n  opacity: 0;\n}');
+  });
+});
