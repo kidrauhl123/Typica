@@ -64,6 +64,8 @@ type InlineDecorationRange = {
   from: number;
   to: number;
   className: string;
+  revealFrom?: number;
+  revealTo?: number;
 };
 
 type ImagePreviewRange = {
@@ -88,9 +90,15 @@ function rangeIsFree(from: number, to: number, claimed: ClaimedRange[]) {
   return claimed.every((range) => to <= range.from || from >= range.to);
 }
 
-function addInlineRange(ranges: InlineDecorationRange[], from: number, to: number, className: string) {
+function addInlineRange(
+  ranges: InlineDecorationRange[],
+  from: number,
+  to: number,
+  className: string,
+  revealRange?: { from: number; to: number },
+) {
   if (to <= from) return;
-  ranges.push({ from, to, className });
+  ranges.push({ from, to, className, revealFrom: revealRange?.from, revealTo: revealRange?.to });
 }
 
 function claimInlineSyntaxSpan(claimed: ClaimedRange[], from: number, to: number) {
@@ -211,10 +219,11 @@ function collectCodeSpanDecorations(text: string, ranges: InlineDecorationRange[
     const end = start + full.length;
     if (!rangeIsFree(start, end, claimed)) continue;
 
+    const revealRange = { from: start, to: end };
     claimInlineSyntaxSpan(claimed, start, end);
-    addInlineRange(ranges, start, start + 1, 'cm-md-inline-marker cm-md-code-marker');
-    addInlineRange(ranges, start + 1, end - 1, 'cm-md-inline-code');
-    addInlineRange(ranges, end - 1, end, 'cm-md-inline-marker cm-md-code-marker');
+    addInlineRange(ranges, start, start + 1, 'cm-md-inline-marker cm-md-code-marker', revealRange);
+    addInlineRange(ranges, start + 1, end - 1, 'cm-md-inline-code', revealRange);
+    addInlineRange(ranges, end - 1, end, 'cm-md-inline-marker cm-md-code-marker', revealRange);
   }
 }
 
@@ -238,12 +247,13 @@ function collectImageDecorations(
     const destinationStart = altEnd + 2;
     const destinationEnd = destinationStart + destination.length;
 
+    const revealRange = { from: start, to: end };
     claimInlineSyntaxSpan(claimed, start, end);
-    addInlineRange(ranges, start, altStart, 'cm-md-inline-marker cm-md-image-marker');
-    addInlineRange(ranges, altStart, altEnd, 'cm-md-image-alt');
-    addInlineRange(ranges, altEnd, destinationStart, 'cm-md-inline-marker cm-md-image-marker');
-    addInlineRange(ranges, destinationStart, destinationEnd, 'cm-md-image-destination');
-    addInlineRange(ranges, destinationEnd, end, 'cm-md-inline-marker cm-md-image-marker');
+    addInlineRange(ranges, start, altStart, 'cm-md-inline-marker cm-md-image-marker', revealRange);
+    addInlineRange(ranges, altStart, altEnd, 'cm-md-image-alt', revealRange);
+    addInlineRange(ranges, altEnd, destinationStart, 'cm-md-inline-marker cm-md-image-marker', revealRange);
+    addInlineRange(ranges, destinationStart, destinationEnd, 'cm-md-image-destination', revealRange);
+    addInlineRange(ranges, destinationEnd, end, 'cm-md-inline-marker cm-md-image-marker', revealRange);
     imagePreviews.push({ position: end, alt, src: destination });
   }
 }
@@ -263,12 +273,13 @@ function collectLinkDecorations(text: string, ranges: InlineDecorationRange[], c
     const destinationStart = labelEnd + 2;
     const destinationEnd = destinationStart + destination.length;
 
+    const revealRange = { from: start, to: end };
     claimInlineSyntaxSpan(claimed, start, end);
-    addInlineRange(ranges, start, labelStart, 'cm-md-inline-marker cm-md-link-marker');
-    addInlineRange(ranges, labelStart, labelEnd, 'cm-md-link-text');
-    addInlineRange(ranges, labelEnd, destinationStart, 'cm-md-inline-marker cm-md-link-marker');
-    addInlineRange(ranges, destinationStart, destinationEnd, 'cm-md-link-destination');
-    addInlineRange(ranges, destinationEnd, end, 'cm-md-inline-marker cm-md-link-marker');
+    addInlineRange(ranges, start, labelStart, 'cm-md-inline-marker cm-md-link-marker', revealRange);
+    addInlineRange(ranges, labelStart, labelEnd, 'cm-md-link-text', revealRange);
+    addInlineRange(ranges, labelEnd, destinationStart, 'cm-md-inline-marker cm-md-link-marker', revealRange);
+    addInlineRange(ranges, destinationStart, destinationEnd, 'cm-md-link-destination', revealRange);
+    addInlineRange(ranges, destinationEnd, end, 'cm-md-inline-marker cm-md-link-marker', revealRange);
   }
 }
 
@@ -285,6 +296,7 @@ function collectTaskDecorations(
   const markerEnd = markerStart + match[2].length;
   if (!rangeIsFree(markerStart, markerEnd, claimed)) return;
 
+  const revealRange = { from: markerStart, to: markerEnd };
   claimInlineSyntaxSpan(claimed, markerStart, markerEnd);
   const checked = /x/i.test(match[2]);
   const label = text.slice(markerEnd).trim() || 'Markdown task';
@@ -294,6 +306,7 @@ function collectTaskDecorations(
     markerStart,
     markerEnd,
     `cm-md-inline-marker cm-md-task-marker ${checked ? 'cm-md-task-checked' : 'cm-md-task-unchecked'}`,
+    revealRange,
   );
 }
 
@@ -331,10 +344,11 @@ function collectDelimitedDecorations(
     const content = text.slice(contentStart, end);
     const fullEnd = end + delimiter.length;
     if (content.trim() && rangeIsFree(start, fullEnd, claimed)) {
+      const revealRange = { from: start, to: fullEnd };
       claimInlineSyntaxSpan(claimed, start, fullEnd);
-      addInlineRange(ranges, start, contentStart, `cm-md-inline-marker ${markerClassName}`);
-      addInlineRange(ranges, contentStart, end, contentClassName);
-      addInlineRange(ranges, end, fullEnd, `cm-md-inline-marker ${markerClassName}`);
+      addInlineRange(ranges, start, contentStart, `cm-md-inline-marker ${markerClassName}`, revealRange);
+      addInlineRange(ranges, contentStart, end, contentClassName, revealRange);
+      addInlineRange(ranges, end, fullEnd, `cm-md-inline-marker ${markerClassName}`, revealRange);
     }
     searchFrom = fullEnd;
   }
@@ -363,9 +377,17 @@ function inlineMarkdownDecorations(text: string) {
   };
 }
 
+function cursorIsInsideRange(cursorOffset: number, range: { from?: number; to?: number }) {
+  if (range.from === undefined || range.to === undefined) return false;
+  return cursorOffset >= range.from && cursorOffset <= range.to;
+}
+
 function buildLivePreviewDecorations(view: EditorView) {
   const builder = new RangeSetBuilder<Decoration>();
-  const activeLineNumber = view.state.doc.lineAt(view.state.selection.main.head).number;
+  const activeSelectionHead = view.state.selection.main.head;
+  const activeLine = view.state.doc.lineAt(activeSelectionHead);
+  const activeLineNumber = activeLine.number;
+  const activeLineCursorOffset = activeSelectionHead - activeLine.from;
 
   for (const { from, to } of view.visibleRanges) {
     for (let position = from; position <= to; ) {
@@ -407,12 +429,16 @@ function buildLivePreviewDecorations(view: EditorView) {
           );
         }
 
+        const revealInlineSyntax = isActiveLine && cursorIsInsideRange(activeLineCursorOffset, {
+          from: inlineRange.revealFrom,
+          to: inlineRange.revealTo,
+        });
         let className = inlineRange.className;
         if (className.includes('cm-md-inline-marker')) {
-          className = `${className} ${isActiveLine ? 'cm-md-active-marker' : 'cm-md-inactive-marker'}`;
+          className = `${className} ${revealInlineSyntax ? 'cm-md-active-marker' : 'cm-md-inactive-marker'}`;
         }
         if (className.includes('cm-md-link-destination') || className.includes('cm-md-image-destination')) {
-          className = `${className} ${isActiveLine ? 'cm-md-active-destination' : 'cm-md-inactive-destination'}`;
+          className = `${className} ${revealInlineSyntax ? 'cm-md-active-destination' : 'cm-md-inactive-destination'}`;
         }
         builder.add(
           line.from + inlineRange.from,

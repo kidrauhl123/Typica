@@ -33,6 +33,14 @@ describe('CodeMirror Live Preview visual consistency', () => {
     expect(appCss).toContain('caret-color: var(--accent-strong);');
   });
 
+  it('forces CodeMirror text layers to inherit rendered Markdown typography', () => {
+    const appCss = readCss('app.css');
+
+    expect(appCss).toContain('.markdown-codemirror-host .cm-editor {\n  min-height: calc(100vh - 170px);\n  background: transparent;\n  color: var(--text-primary);\n  font-family: ui-serif, \'Songti SC\', \'Noto Serif CJK SC\', \'Iowan Old Style\', Georgia, serif;\n  font-size: 17px;\n  line-height: 1.78;');
+    expect(appCss).toContain('.markdown-codemirror-host .cm-content {\n  padding: 0;\n  caret-color: var(--accent-strong);\n  font-family: inherit;\n  font-size: inherit;\n  line-height: inherit;\n  letter-spacing: inherit;\n}');
+    expect(appCss).toContain('.markdown-codemirror-host .cm-line {\n  padding: 0;\n  font-family: inherit;\n  font-size: inherit;\n  line-height: inherit;\n  letter-spacing: inherit;\n}');
+  });
+
   it('collapses inactive Markdown syntax so edited text aligns with reading output', () => {
     const appCss = readCss('app.css');
 

@@ -491,7 +491,7 @@ describe('App welcome affordance', () => {
     await waitFor(() => expect(document.querySelector('.cm-md-active-line .cm-md-strong')).toHaveTextContent('bold text'));
   });
 
-  it('soft-hides Markdown syntax markers outside the active CodeMirror line', async () => {
+  it('soft-hides Markdown syntax markers unless the cursor is inside that exact Markdown range', async () => {
     render(<App />);
 
     fireEvent.click(screen.getByRole('button', { name: '编辑' }));
@@ -523,10 +523,21 @@ describe('App welcome affordance', () => {
     expect(document.querySelector('.cm-md-active-line .cm-md-inline-marker')).toBeNull();
 
     const inlineLine = view.state.doc.line(2);
+    view.dispatch({ selection: { anchor: inlineLine.from + inlineLine.text.indexOf('Inline') } });
+
+    await waitFor(() => expect(document.querySelector('.cm-md-active-line')).toHaveTextContent('Inline **bold text** with [a link](https://example.com).'));
+    expect(document.querySelector('.cm-md-active-line .cm-md-strong')).toHaveTextContent('bold text');
+    expect(document.querySelector('.cm-md-active-line .cm-md-inline-marker')).toHaveClass('cm-md-inactive-marker');
+    expect(document.querySelector('.cm-md-active-line .cm-md-link-destination')).toHaveClass('cm-md-inactive-destination');
+
     view.dispatch({ selection: { anchor: inlineLine.from + inlineLine.text.indexOf('bold') } });
 
     await waitFor(() => expect(document.querySelector('.cm-md-active-line .cm-md-inline-marker')).toHaveClass('cm-md-active-marker'));
-    expect(document.querySelector('.cm-md-active-line .cm-md-link-destination')).toHaveClass('cm-md-active-destination');
+    expect(document.querySelector('.cm-md-active-line .cm-md-link-destination')).toHaveClass('cm-md-inactive-destination');
+
+    view.dispatch({ selection: { anchor: inlineLine.from + inlineLine.text.indexOf('a link') } });
+
+    await waitFor(() => expect(document.querySelector('.cm-md-active-line .cm-md-link-destination')).toHaveClass('cm-md-active-destination'));
     expect(document.querySelector('.cm-md-active-line .cm-md-link-destination')).not.toHaveClass('cm-md-inactive-destination');
   });
 

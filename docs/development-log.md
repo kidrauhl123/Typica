@@ -2037,3 +2037,46 @@ npm run build
 ### 后续
 
 这只是 Obsidian-like 所见即所得的第一轮视觉对齐。下一步需要继续做结构级一致性：列表缩进/marker、代码块渲染、表格/图片在编辑态的块级预览、光标行展开与非光标行折叠的更精细行为。
+
+
+## 2026-04-29 20:28 CST — Live Preview 行内标记按光标范围展开
+
+### 用户反馈
+
+用户自测后指出：编辑态字体仍没有完全贴近阅读态；并且 Obsidian-like 行内预览不应以“整行”为单位展开 Markdown 源码。比如 `**加粗**`，光标不在这段加粗语法里时应该显示为加粗文本；只有点到这段加粗内容附近时，才显示两侧 `**`。
+
+### 变更
+
+- 新增 App 级回归测试，覆盖“同一活动行里，光标不在加粗/链接范围内时，行内 Markdown marker 仍保持隐藏；光标进入对应语法范围后才展开”。
+- 将 CodeMirror Live Preview 的行内语法展开逻辑从“当前行全部展开”改成“当前光标所在 Markdown range 才展开”：
+  - 加粗/斜体/删除线；
+  - 行内代码；
+  - 链接 label + destination；
+  - 图片 alt + destination；
+  - task checkbox marker。
+- 保留当前块/当前行的编辑焦点提示，但不再因为一行被选中就把这一行所有 `**`、`[]()` 等源码都露出来。
+- 进一步收紧 CodeMirror 文本层继承，显式让 `.cm-content`、`.cm-line` 继承阅读态字体、字号、行高和字距，避免 CodeMirror 默认样式覆盖阅读态 typography。
+- 移除活动行对所有行内 marker 的 CSS 兜底展开，改为只由 `.cm-md-active-marker` 控制精确展开。
+
+### 验证
+
+```bash
+export PATH=/Users/zuiyou/.nvm/versions/node/v24.15.0/bin:$HOME/.cargo/bin:$PATH
+npm run check
+npm run test
+npm run build
+cargo test --manifest-path src-tauri/Cargo.toml
+git diff --check
+```
+
+结果：
+
+- TypeScript check 通过。
+- Vitest：17 个测试文件、61 个测试全部通过。
+- Vite production build 通过。
+- Rust 测试：11 个通过。
+- `git diff --check` 通过。
+
+### 后续
+
+行内 Live Preview 已从“行级展开”推进到“范围级展开”。下一步建议继续处理块级预览：列表缩进/marker、代码块非活动态渲染、表格/图片块级预览，以及更完整的当前块展开机制。
