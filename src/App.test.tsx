@@ -537,6 +537,51 @@ describe('App welcome affordance', () => {
     await waitFor(() => expect(view.state.doc.toString()).toContain('| Name | Role |'));
   });
 
+  it('supports rendered table keyboard navigation and targeted row or column deletion', async () => {
+    render(<App />);
+
+    fireEvent.click(screen.getByRole('button', { name: '编辑' }));
+
+    const editorContent = await screen.findByRole('textbox', { name: 'Markdown 编辑器' });
+    const editorRoot = editorContent.closest('.cm-editor') as (HTMLElement & {
+      __markdownCodeMirrorView?: {
+        state: { doc: { length: number; line(number: number): { from: number }; toString(): string } };
+        dispatch(spec: { changes?: { from: number; to?: number; insert: string }; selection?: { anchor: number } }): void;
+      };
+    }) | null;
+    const view = editorRoot!.__markdownCodeMirrorView!;
+
+    view.dispatch({
+      changes: {
+        from: 0,
+        to: view.state.doc.length,
+        insert: '| Name | Role | Team |\n| --- | --- | --- |\n| Ada | Engineer | Core |\n| Lin | Designer | UX |\n\nPlain paragraph',
+      },
+    });
+    view.dispatch({ selection: { anchor: view.state.doc.line(6).from } });
+
+    const firstCell = await screen.findByRole('textbox', { name: '编辑表格第 1 行第 1 列' });
+    const secondCell = screen.getByRole('textbox', { name: '编辑表格第 1 行第 2 列' });
+    firstCell.focus();
+    fireEvent.keyDown(firstCell, { key: 'Tab' });
+    expect(secondCell).toHaveFocus();
+
+    fireEvent.keyDown(secondCell, { key: 'Tab', shiftKey: true });
+    expect(firstCell).toHaveFocus();
+
+    fireEvent.keyDown(screen.getByRole('textbox', { name: '编辑表格第 2 行第 3 列' }), { key: 'Enter' });
+    await waitFor(() => expect(view.state.doc.toString()).toContain('|  |  |  |'));
+
+    fireEvent.click(screen.getByRole('button', { name: '删除表格第 2 行' }));
+    await waitFor(() => expect(view.state.doc.toString()).not.toContain('| Lin | Designer | UX |'));
+
+    fireEvent.click(screen.getByRole('button', { name: '删除表格第 2 列' }));
+    await waitFor(() => {
+      expect(view.state.doc.toString()).toContain('| Name | Team |');
+      expect(view.state.doc.toString()).not.toContain('| Name | Role | Team |');
+    });
+  });
+
   it('treats fenced code as one Live Preview block that collapses outside the cursor block', async () => {
     render(<App />);
 

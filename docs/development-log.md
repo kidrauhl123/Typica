@@ -2168,3 +2168,13 @@ git diff --check
 - 样式：新增表格工具条和单元格输入样式，让表格保持阅读态外观，聚焦单元格时用细下划线提示编辑状态。
 - 测试：新增 App 级回归覆盖单元格直接编辑、添加行、添加列、删除列并同步 Markdown；更新 CSS 视觉契约测试。
 - 验证：`npm run check`、`npm run test`、`npm run build`、`cargo test --manifest-path src-tauri/Cargo.toml`、`git diff --check` 全部通过；前端 17 个测试文件、67 个测试通过；Rust 11 个测试通过。
+
+## 2026-04-29 23:34 CST — 可编辑表格键盘与定向删行删列
+
+- 目标：继续把 Typica 表格编辑推向 Obsidian-like 结构化编辑，而不是退回 Markdown 源码。
+- 实现：渲染表格单元格支持 `Tab` / `Shift+Tab` 在单元格间前后移动焦点，避免按键落回 CodeMirror 文档层。
+- 实现：单元格内按 `Enter` 会新增一行，并通过整块表格 CodeMirror transaction 同步 Markdown。
+- 实现：每个 body row 增加定向删除行按钮；每个表头列增加定向删除列按钮，同时保留工具条里的添加行/添加列/删除最后一列入口。
+- 样式：新增表头/行内控制布局与轻量删除按钮样式，保持 rendered table 编辑感。
+- 测试：新增 App 级回归覆盖 Tab/Shift+Tab 焦点移动、Enter 新增行、删除第 N 行、删除第 N 列；扩展 CSS 视觉契约测试。
+- 验证：`npm run check`、`npm run test`、`npm run build`、`cargo test --manifest-path src-tauri/Cargo.toml`、`git diff --check` 全部通过；前端 17 个测试文件、68 个测试通过；Rust 11 个测试通过。

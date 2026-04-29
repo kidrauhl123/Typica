@@ -503,10 +503,27 @@ class TablePreviewWidget extends WidgetType {
     this.replaceTable(view, this.rows.map((row) => [...row, '']));
   }
 
-  private removeColumn(view: EditorView) {
+  private removeColumn(view: EditorView, columnIndex = Math.max(0, (this.rows[0]?.length ?? 1) - 1)) {
     const columnCount = Math.max(1, this.rows[0]?.length ?? 1);
     if (columnCount <= 1) return;
-    this.replaceTable(view, this.rows.map((row) => row.slice(0, columnCount - 1)));
+    this.replaceTable(
+      view,
+      this.rows.map((row) => row.filter((_, currentColumnIndex) => currentColumnIndex !== columnIndex)),
+    );
+  }
+
+  private removeRow(view: EditorView, rowIndex: number) {
+    if (rowIndex <= 0) return;
+    this.replaceTable(view, this.rows.filter((_, currentRowIndex) => currentRowIndex !== rowIndex));
+  }
+
+  private focusSiblingCell(input: HTMLInputElement, direction: 1 | -1) {
+    const wrapper = input.closest('.cm-md-table-preview');
+    const inputs = Array.from(wrapper?.querySelectorAll<HTMLInputElement>('.cm-md-table-cell-input') ?? []);
+    const currentIndex = inputs.indexOf(input);
+    const nextInput = inputs[currentIndex + direction];
+    nextInput?.focus();
+    nextInput?.select();
   }
 
   toDOM(view: EditorView) {
@@ -552,7 +569,23 @@ class TablePreviewWidget extends WidgetType {
     const headerRow = document.createElement('tr');
     header.forEach((cell, columnIndex) => {
       const th = document.createElement('th');
-      th.appendChild(this.cellInput(view, 0, columnIndex, cell, 'header'));
+      const headerCell = document.createElement('span');
+      headerCell.className = 'cm-md-table-header-cell';
+      headerCell.appendChild(this.cellInput(view, 0, columnIndex, cell, 'header'));
+      if (header.length > 1) {
+        const deleteColumnButton = document.createElement('button');
+        deleteColumnButton.type = 'button';
+        deleteColumnButton.className = 'cm-md-table-inline-control';
+        deleteColumnButton.textContent = '×';
+        deleteColumnButton.setAttribute('aria-label', `删除表格第 ${columnIndex + 1} 列`);
+        deleteColumnButton.addEventListener('click', (event) => {
+          event.preventDefault();
+          event.stopPropagation();
+          this.removeColumn(view, columnIndex);
+        });
+        headerCell.appendChild(deleteColumnButton);
+      }
+      th.appendChild(headerCell);
       headerRow.appendChild(th);
     });
     thead.appendChild(headerRow);
@@ -564,7 +597,25 @@ class TablePreviewWidget extends WidgetType {
       const rowIndex = bodyRowIndex + 1;
       for (let columnIndex = 0; columnIndex < header.length; columnIndex += 1) {
         const td = document.createElement('td');
-        td.appendChild(this.cellInput(view, rowIndex, columnIndex, row[columnIndex] ?? '', 'body'));
+        if (columnIndex === 0) {
+          const rowCell = document.createElement('span');
+          rowCell.className = 'cm-md-table-row-cell';
+          rowCell.appendChild(this.cellInput(view, rowIndex, columnIndex, row[columnIndex] ?? '', 'body'));
+          const deleteRowButton = document.createElement('button');
+          deleteRowButton.type = 'button';
+          deleteRowButton.className = 'cm-md-table-inline-control';
+          deleteRowButton.textContent = '×';
+          deleteRowButton.setAttribute('aria-label', `删除表格第 ${rowIndex} 行`);
+          deleteRowButton.addEventListener('click', (event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            this.removeRow(view, rowIndex);
+          });
+          rowCell.appendChild(deleteRowButton);
+          td.appendChild(rowCell);
+        } else {
+          td.appendChild(this.cellInput(view, rowIndex, columnIndex, row[columnIndex] ?? '', 'body'));
+        }
         tr.appendChild(td);
       }
       tbody.appendChild(tr);
@@ -588,6 +639,14 @@ class TablePreviewWidget extends WidgetType {
     });
     input.addEventListener('keydown', (event) => {
       event.stopPropagation();
+      if (event.key === 'Tab') {
+        event.preventDefault();
+        this.focusSiblingCell(input, event.shiftKey ? -1 : 1);
+      }
+      if (event.key === 'Enter') {
+        event.preventDefault();
+        this.addRow(view);
+      }
     });
     return input;
   }

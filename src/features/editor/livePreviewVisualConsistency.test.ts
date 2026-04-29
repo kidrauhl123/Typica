@@ -56,6 +56,8 @@ describe('CodeMirror Live Preview visual consistency', () => {
     expect(appCss).toContain('.markdown-codemirror-host .cm-md-table-preview {\n  display: block;\n  overflow-x: auto;\n  margin: 1.6rem 0;\n  border: 1px solid var(--border-subtle);\n  border-radius: 14px;\n  background: color-mix(in srgb, var(--page-bg), transparent 4%);\n}');
     expect(appCss).toContain('.markdown-codemirror-host .cm-md-table-toolbar {\n  display: flex;\n  gap: 0.4rem;\n  justify-content: flex-end;\n  padding: 0.45rem 0.55rem;\n  border-bottom: 1px solid var(--border-subtle);\n}');
     expect(appCss).toContain('.markdown-codemirror-host .cm-md-table-cell-input {\n  width: 100%;\n  min-width: 7rem;\n  border: 0;\n  background: transparent;\n  color: inherit;\n  font: inherit;\n  outline: none;\n}');
+    expect(appCss).toContain('.markdown-codemirror-host .cm-md-table-header-cell,\n.markdown-codemirror-host .cm-md-table-row-cell {\n  display: grid;\n  grid-template-columns: minmax(0, 1fr) auto;\n  align-items: center;\n  gap: 0.35rem;\n}');
+    expect(appCss).toContain('.markdown-codemirror-host .cm-md-table-inline-control {\n  border: 0;\n  border-radius: 999px;\n  background: transparent;\n  color: color-mix(in srgb, var(--text-muted), transparent 16%);\n  cursor: pointer;\n}');
     expect(appCss).toContain('.markdown-codemirror-host .cm-md-table-hidden-source {\n  color: transparent;\n  font-size: 0;\n  line-height: 0;\n  opacity: 1;\n}');
     expect(appCss).toContain('.markdown-codemirror-host .cm-md-table-hidden-source .cm-md-table-preview {\n  color: var(--text-primary);\n  font-size: 1rem;\n  line-height: 1.55;\n}');
   });

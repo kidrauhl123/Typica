@@ -843,6 +843,28 @@ button {
   box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--accent), transparent 30%);
 }
 
+.markdown-codemirror-host .cm-md-table-header-cell,
+.markdown-codemirror-host .cm-md-table-row-cell {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.markdown-codemirror-host .cm-md-table-inline-control {
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: color-mix(in srgb, var(--text-muted), transparent 16%);
+  cursor: pointer;
+}
+
+.markdown-codemirror-host .cm-md-table-inline-control:hover,
+.markdown-codemirror-host .cm-md-table-inline-control:focus-visible {
+  background: color-mix(in srgb, var(--accent), transparent 90%);
+  color: var(--accent-strong);
+}
+
 .markdown-codemirror-host .cm-md-table-preview th,
 .markdown-codemirror-host .cm-md-table-preview td {
   border-bottom: 1px solid var(--border-subtle);
