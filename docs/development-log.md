@@ -1789,3 +1789,72 @@ npm run tauri:build
 - 仍需在解锁/可截图的 macOS 会话中补真实原生 Save As 对话框验证：新建空白 Markdown、输入内容、保存到磁盘、读回文件、切回阅读模式截图。
 - 后续可继续推进更完整的文档会话体验：未保存切换提醒、关闭窗口前提示、最近文件与历史栈的边界行为。
 - 继续推进 P0-B 键盘流与 active-line 稳定性：ArrowUp/ArrowDown、Enter、Backspace/Delete、IME 与 decoration/widget 的协作。
+
+
+## 2026-04-29 16:30 CST — 可发布轻量阅读器 checkpoint
+
+### 本轮目标
+
+把现有 MarkdownPreview 快速收束成可用的轻量化阅读器：确认双击 / Open With 打开 Markdown、重新打包 macOS App，并准备 GitHub 发布资产。
+
+### 已确认能力
+
+- Finder / Open With 能把 `.md/.markdown/.mdown/.mkd` 交给 MarkdownPreview 打开。
+- Tauri bundle 的 `Info.plist` 已包含 `CFBundleDocumentTypes`，角色为 `Viewer`，`LSHandlerRank` 为 `Alternate`。
+- 打包后的 App 可直接打开本地 Markdown，而不是停留在 Welcome 页。
+- 阅读器核心功能保持可用：低干扰阅读、目录、拖拽打开、最近文件、自动刷新、搜索、轻编辑保存、代码块复制。
+
+### 本轮更新
+
+- 更新 `README.md`，把状态从“准备期”改为当前可下载/可使用的轻量阅读器说明。
+- 增加安装与使用说明：解压 zip、拖到 `/Applications`、通过 Finder `打开方式` 或默认关联打开。
+- 将 `dist-release/` 加入 `.gitignore`，避免 release zip 被误提交进源码仓库。
+- 重新生成 macOS App bundle 和可上传 GitHub Release 的 zip 包。
+
+### 验证
+
+已通过：
+
+```text
+npm run test
+npm run build
+cargo test --manifest-path src-tauri/Cargo.toml
+npm run tauri:build
+```
+
+测试结果：
+
+```text
+16 个前端测试文件通过
+57 个前端测试通过
+11 个 Rust 测试通过
+```
+
+打包产物：
+
+```text
+/Users/zuiyou/github/MarkdownPreview/src-tauri/target/release/bundle/macos/MarkdownPreview.app
+/Users/zuiyou/github/MarkdownPreview/dist-release/MarkdownPreview-0.1.0-macos.zip
+```
+
+Release zip SHA-256：
+
+```text
+f21d9058ce08973523ded853039311c1731bc1b4742563749b480fbdcc0830bf
+```
+
+真实 macOS App smoke：
+
+- 使用 `open -n -a MarkdownPreview.app /tmp/markdownpreview-release-smoke.md` 打开测试文件。
+- 截图确认 App 内顶部显示 `markdownpreview-release-smoke.md`，正文显示 `Release Smoke Works`，不是 Welcome 示例页。
+- 截图路径：
+
+```text
+/tmp/markdownpreview-release-smoke-2.png
+```
+
+### 发布阻塞
+
+当前机器没有可用 GitHub 认证：未检测到 `gh`、`GITHUB_TOKEN`、GitHub credential helper 或可用 SSH 登录。因此源码推送、仓库创建和 GitHub Release 上传需要先补 GitHub 认证或提供目标远端。
+
+建议下一步：配置 GitHub token/SSH 后，推送当前 `main`，创建 `v0.1.0` release，并上传 `MarkdownPreview-0.1.0-macos.zip`。
