@@ -720,6 +720,7 @@ button {
 .markdown-codemirror-host .cm-md-inactive-marker {
   color: color-mix(in srgb, var(--text-muted), transparent 58%);
   opacity: 0;
+  pointer-events: none;
 }
 
 .markdown-codemirror-host .cm-md-heading-marker.cm-md-inactive-marker {
@@ -914,6 +915,7 @@ button {
   color: color-mix(in srgb, var(--text-muted), transparent 66%);
   font-size: 0;
   opacity: 0;
+  pointer-events: none;
 }
 
 .markdown-codemirror-host .cm-md-strong {
@@ -953,6 +955,7 @@ button {
 .markdown-codemirror-host .cm-md-image-destination.cm-md-inactive-destination {
   font-size: 0;
   opacity: 0;
+  pointer-events: none;
 }
 
 .markdown-codemirror-host .cm-md-link-destination.cm-md-active-destination,

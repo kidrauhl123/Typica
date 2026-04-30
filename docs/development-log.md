@@ -2211,3 +2211,40 @@ git diff --check
 Rust：11 个测试通过
 npm run build：通过，仍有 Vite chunk >500 kB warning
 ```
+
+## 2026-04-30 11:20 CST — Live Preview 点击命中与源码逃生通道
+
+### 背景
+
+用户反馈 Typica 当前编辑体验仍然很差，鼠标有时点不到想编辑的位置。根因方向不是单纯 CSS 美观问题，而是 Obsidian-like Live Preview 把 Markdown 源码折叠成阅读态后，CodeMirror 的鼠标命中会受到隐藏 marker、inline destination、decorative widget 的影响。
+
+### 已完成
+
+- 调整列表 bullet preview widget 与图片 preview widget 的 `ignoreEvent()`：装饰性 widget 不再吞掉鼠标事件，让点击能回到 CodeMirror 文档层处理。
+- 为 inactive Markdown marker / link-image destination 增加 `pointer-events: none`，避免不可见源码占位抢鼠标命中。
+- 新增“源码”编辑入口：在实时预览编辑态可一键切换到原始 Markdown textarea，遇到 Live Preview 命中不准或复杂结构时可以精确编辑；再点“实时预览”回到 Obsidian-like 编辑。
+- 新增 App 级回归测试，覆盖源码编辑逃生通道和实时预览之间内容保持一致。
+- 更新 CSS 视觉契约测试，锁定 inactive marker 不拦截鼠标事件。
+
+### 验证
+
+```bash
+export PATH=/Users/zuiyou/.nvm/versions/node/v24.15.0/bin:$HOME/.cargo/bin:$PATH
+npm run check
+npm run test
+npm run build
+cargo test --manifest-path src-tauri/Cargo.toml
+git diff --check
+```
+
+结果：
+
+- TypeScript check 通过。
+- Vitest：18 个测试文件、72 个测试全部通过。
+- Vite production build 通过，仍有 chunk >500 kB warning。
+- Rust 测试：11 个通过。
+- `git diff --check` 通过。
+
+### 后续
+
+这轮先修“点不到”的明显交互坑，并补上源码精确编辑兜底。下一步如果要继续逼近 Obsidian，需要做真正的点击命中映射：点击 rendered-like 文本/块时，主动把光标映射到对应 Markdown 源码 range，并在复杂块内只展开当前目标范围。

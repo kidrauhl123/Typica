@@ -174,6 +174,29 @@ describe('App welcome affordance', () => {
     expect(await screen.findByRole('heading', { name: 'Fresh Note' })).toBeVisible();
   });
 
+  it('exposes a source editing escape hatch when live preview targeting is too indirect', async () => {
+    render(<App />);
+
+    fireEvent.click(screen.getByRole('button', { name: '新建 Markdown' }));
+    expect(await screen.findByRole('textbox', { name: 'Markdown 编辑器' })).toBeVisible();
+
+    fireEvent.click(screen.getByRole('button', { name: '切换到源码编辑' }));
+    const sourceEditor = await screen.findByRole('textbox', { name: 'Markdown 源码' });
+    expect(sourceEditor).toBeVisible();
+
+    fireEvent.change(sourceEditor, { target: { value: '# Raw Draft\n\nPrecise source edit.' } });
+    await waitFor(() => expect(screen.getByText('未保存')).toBeVisible());
+
+    fireEvent.click(screen.getByRole('button', { name: '切换到实时预览编辑' }));
+    const livePreviewEditor = await screen.findByRole('textbox', { name: 'Markdown 编辑器' });
+    const editorRoot = livePreviewEditor.closest('.cm-editor') as (HTMLElement & {
+      __markdownCodeMirrorView?: {
+        state: { doc: { toString(): string } };
+      };
+    }) | null;
+    expect(editorRoot!.__markdownCodeMirrorView!.state.doc.toString()).toBe('# Raw Draft\n\nPrecise source edit.');
+  });
+
   it('can Save As an untouched blank new Markdown draft', async () => {
     (window as Window & { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__ = {};
     invokeMock.mockImplementation((command: string, args?: Record<string, unknown>) => {

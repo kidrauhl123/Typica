@@ -146,7 +146,7 @@ class ListMarkerWidget extends WidgetType {
   }
 
   ignoreEvent() {
-    return true;
+    return false;
   }
 }
 
@@ -252,7 +252,7 @@ class ImagePreviewWidget extends WidgetType {
   }
 
   ignoreEvent() {
-    return true;
+    return false;
   }
 }
 

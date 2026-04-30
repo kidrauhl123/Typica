@@ -82,8 +82,8 @@ describe('CodeMirror Live Preview visual consistency', () => {
   it('collapses inactive Markdown syntax so edited text aligns with reading output', () => {
     const appCss = readCss('app.css');
 
-    expect(appCss).toContain('.markdown-codemirror-host .cm-md-inline-marker.cm-md-inactive-marker {\n  color: color-mix(in srgb, var(--text-muted), transparent 66%);\n  font-size: 0;\n  opacity: 0;\n}');
+    expect(appCss).toContain('.markdown-codemirror-host .cm-md-inline-marker.cm-md-inactive-marker {\n  color: color-mix(in srgb, var(--text-muted), transparent 66%);\n  font-size: 0;\n  opacity: 0;\n  pointer-events: none;\n}');
     expect(appCss).toContain('.markdown-codemirror-host .cm-md-heading-marker.cm-md-inactive-marker {\n  color: color-mix(in srgb, var(--text-muted), transparent 64%);\n  font-size: 0;\n  opacity: 0;\n}');
-    expect(appCss).toContain('.markdown-codemirror-host .cm-md-link-destination.cm-md-inactive-destination,\n.markdown-codemirror-host .cm-md-image-destination.cm-md-inactive-destination {\n  font-size: 0;\n  opacity: 0;\n}');
+    expect(appCss).toContain('.markdown-codemirror-host .cm-md-link-destination.cm-md-inactive-destination,\n.markdown-codemirror-host .cm-md-image-destination.cm-md-inactive-destination {\n  font-size: 0;\n  opacity: 0;\n  pointer-events: none;\n}');
   });
 });

@@ -658,6 +658,17 @@ function ReaderApp() {
           >
             <ChromeIcon name={mode !== 'read' ? 'reader' : 'edit'} className="chrome-icon" />
           </button>
+          {mode !== 'read' ? (
+            <button
+              type="button"
+              className={`mode-button${mode === 'source' ? ' is-active' : ''}`}
+              aria-label={mode === 'source' ? '切换到实时预览编辑' : '切换到源码编辑'}
+              title={mode === 'source' ? '实时预览编辑' : '源码编辑'}
+              onClick={() => changeMode(modeRef.current === 'source' ? 'edit' : 'source')}
+            >
+              {mode === 'source' ? '实时预览' : '源码'}
+            </button>
+          ) : null}
           {isDirty ? <span className="dirty-indicator">未保存</span> : null}
           {mode !== 'read' ? (
             <button type="button" className="save-button" disabled={!canSave || isSaving} onClick={() => void handleSave()}>
