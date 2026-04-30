@@ -3,6 +3,15 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 describe('desktop bundle/runtime configuration', () => {
+
+  it('uses a quiet spinner-only boot fallback instead of prominent loading copy', () => {
+    const indexHtml = readFileSync(new URL('./index.html', import.meta.url), 'utf8');
+
+    expect(indexHtml).toContain('boot-spinner');
+    expect(indexHtml).toContain('aria-label="Typica 正在启动"');
+    expect(indexHtml).not.toContain('Typica 正在启动…</h1>');
+    expect(indexHtml).not.toContain('如果这行文字一直存在');
+  });
   it('builds frontend assets with relative paths for packaged Tauri app', () => {
     const viteConfig = readFileSync(new URL('./vite.config.ts', import.meta.url), 'utf8');
 

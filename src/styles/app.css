@@ -256,6 +256,99 @@ button {
   transform: translateY(-1px);
 }
 
+.settings-backdrop {
+  position: fixed;
+  z-index: 35;
+  inset: 0;
+  display: flex;
+  justify-content: flex-end;
+  padding: 58px 18px 18px;
+  background: color-mix(in srgb, var(--app-bg), transparent 72%);
+  backdrop-filter: blur(8px);
+}
+
+.settings-dialog {
+  width: min(360px, calc(100vw - 36px));
+  align-self: flex-start;
+  border: 1px solid color-mix(in srgb, var(--border-subtle), transparent 30%);
+  border-radius: 24px;
+  padding: 18px;
+  background: color-mix(in srgb, var(--page-bg), transparent 3%);
+  box-shadow: var(--shadow-soft);
+}
+
+.settings-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.settings-header .eyebrow {
+  color: var(--accent-strong);
+  font-size: 10px;
+  font-weight: 720;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.settings-header h2 {
+  margin: 3px 0 0;
+  color: var(--text-primary);
+  font-size: 20px;
+  letter-spacing: -0.03em;
+}
+
+.settings-fieldset {
+  display: grid;
+  margin: 0;
+  border: 1px solid color-mix(in srgb, var(--border-subtle), transparent 42%);
+  border-radius: 18px;
+  padding: 14px;
+  gap: 10px;
+}
+
+.settings-fieldset legend {
+  padding: 0 6px;
+  color: var(--text-secondary);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.settings-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--text-primary);
+  font-size: 14px;
+  font-weight: 620;
+}
+
+.settings-option input {
+  accent-color: var(--accent);
+}
+
+.beta-pill {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 6px;
+  border: 1px solid color-mix(in srgb, var(--accent), transparent 58%);
+  border-radius: 999px;
+  padding: 1px 6px;
+  color: var(--accent-strong);
+  font-size: 10px;
+  line-height: 1.4;
+  text-transform: uppercase;
+}
+
+.settings-help {
+  margin: -4px 0 2px 24px;
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
 .reader-layout {
   display: grid;
   grid-template-columns: minmax(0, 720px) 224px;

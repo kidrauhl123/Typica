@@ -45,6 +45,18 @@ function firstMarkdownFile(files: FileList) {
 }
 
 type AppMode = 'read' | 'edit' | 'source';
+type EditModePreference = 'edit' | 'source';
+
+const DEFAULT_EDIT_MODE_STORAGE_KEY = 'typica.defaultEditMode';
+
+function readDefaultEditMode(): EditModePreference {
+  if (typeof window === 'undefined') return 'edit';
+  return window.localStorage.getItem(DEFAULT_EDIT_MODE_STORAGE_KEY) === 'source' ? 'source' : 'edit';
+}
+
+function saveDefaultEditMode(mode: EditModePreference) {
+  window.localStorage.setItem(DEFAULT_EDIT_MODE_STORAGE_KEY, mode);
+}
 
 type NavigationEntry = {
   document: MarkdownDocument;
@@ -72,7 +84,7 @@ declare global {
   }
 }
 
-type IconName = 'toc' | 'moon' | 'sun' | 'folder' | 'search' | 'edit' | 'reader' | 'back' | 'forward';
+type IconName = 'toc' | 'moon' | 'sun' | 'folder' | 'search' | 'edit' | 'reader' | 'back' | 'forward' | 'settings';
 
 function ChromeIcon({ name, ...props }: { name: IconName } & SVGProps<SVGSVGElement>) {
   const paths: Record<IconName, ReactNode> = {
@@ -124,6 +136,19 @@ function ChromeIcon({ name, ...props }: { name: IconName } & SVGProps<SVGSVGElem
     ),
     back: <path d="m15 5-7 7 7 7" />,
     forward: <path d="m9 5 7 7-7 7" />,
+    settings: (
+      <>
+        <circle cx="12" cy="12" r="3" />
+        <path d="M12 2.8v2" />
+        <path d="M12 19.2v2" />
+        <path d="m4.9 4.9 1.4 1.4" />
+        <path d="m17.7 17.7 1.4 1.4" />
+        <path d="M2.8 12h2" />
+        <path d="M19.2 12h2" />
+        <path d="m4.9 19.1 1.4-1.4" />
+        <path d="m17.7 6.3 1.4-1.4" />
+      </>
+    ),
   };
 
   return (
@@ -146,6 +171,8 @@ function ReaderApp() {
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [dropActive, setDropActive] = useState(false);
   const [topChromeHidden, setTopChromeHidden] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [defaultEditMode, setDefaultEditMode] = useState<EditModePreference>(() => readDefaultEditMode());
   const [mode, setMode] = useState<AppMode>('read');
   const modeRef = useRef<AppMode>('read');
   const [draftContent, setDraftContent] = useState(sampleDocument.content);
@@ -330,14 +357,19 @@ function ReaderApp() {
       document: createUntitledDocument(),
       draftContent: '',
       isDirty: false,
-      mode: 'edit',
+      mode: defaultEditMode,
     };
     const entries = [...navigationEntriesRef.current];
     entries[navigationIndexRef.current] = currentNavigationEntry();
     const nextEntries = [...entries.slice(0, navigationIndexRef.current + 1), nextEntry];
     applyNavigationEntry(nextEntry);
     publishNavigationState(nextEntries, nextEntries.length - 1);
-  }, [applyNavigationEntry, currentNavigationEntry, publishNavigationState]);
+  }, [applyNavigationEntry, currentNavigationEntry, defaultEditMode, publishNavigationState]);
+
+  const updateDefaultEditMode = useCallback((nextMode: EditModePreference) => {
+    setDefaultEditMode(nextMode);
+    saveDefaultEditMode(nextMode);
+  }, []);
 
   const handleTocNavigate = useCallback(() => {
     tocJumpHideUntilRef.current = Date.now() + 900;
@@ -653,7 +685,7 @@ function ReaderApp() {
             aria-label={mode !== 'read' ? '阅读' : '编辑'}
             title={mode !== 'read' ? '阅读模式' : '编辑模式'}
             onClick={() => {
-              changeMode(modeRef.current === 'read' ? 'edit' : 'read');
+              changeMode(modeRef.current === 'read' ? defaultEditMode : 'read');
             }}
           >
             <ChromeIcon name={mode !== 'read' ? 'reader' : 'edit'} className="chrome-icon" />
@@ -708,12 +740,65 @@ function ReaderApp() {
           >
             <ChromeIcon name={themeIcon} className="chrome-icon" />
           </button>
+          <button
+            type="button"
+            className="icon-button"
+            aria-label="设置"
+            title="设置"
+            onClick={() => setSettingsOpen(true)}
+          >
+            <ChromeIcon name="settings" className="chrome-icon" />
+          </button>
           <button type="button" className="open-file-button" onClick={handleOpenFile}>
             <ChromeIcon name="folder" className="chrome-icon" />
             <span>选择文件</span>
           </button>
         </div>
       </header>
+
+      {settingsOpen ? (
+        <section className="settings-backdrop" role="presentation" onMouseDown={() => setSettingsOpen(false)}>
+          <div
+            className="settings-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-label="设置"
+            onMouseDown={(event) => event.stopPropagation()}
+          >
+            <div className="settings-header">
+              <div>
+                <span className="eyebrow">Preferences</span>
+                <h2>设置</h2>
+              </div>
+              <button type="button" className="icon-button" aria-label="关闭设置" onClick={() => setSettingsOpen(false)}>
+                ×
+              </button>
+            </div>
+            <fieldset className="settings-fieldset">
+              <legend>默认编辑模式</legend>
+              <label className="settings-option">
+                <input
+                  type="radio"
+                  name="default-edit-mode"
+                  checked={defaultEditMode === 'edit'}
+                  onChange={() => updateDefaultEditMode('edit')}
+                />
+                <span>实时预览 <strong className="beta-pill">Beta</strong></span>
+              </label>
+              <p className="settings-help">实时预览还在开发中，适合轻量修改；遇到点选不准或复杂 Markdown，建议切到源码模式。</p>
+              <label className="settings-option">
+                <input
+                  type="radio"
+                  name="default-edit-mode"
+                  checked={defaultEditMode === 'source'}
+                  onChange={() => updateDefaultEditMode('source')}
+                />
+                <span>源码模式</span>
+              </label>
+            </fieldset>
+          </div>
+        </section>
+      ) : null}
 
       {searchOpen && mode === 'read' ? (
         <section className="search-popover" role="search" aria-label="当前文档搜索">

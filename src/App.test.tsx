@@ -90,6 +90,27 @@ describe('App welcome affordance', () => {
     expect(screen.getByText('/Users/zuiyou/notes')).toBeVisible();
   });
 
+
+  it('opens settings to choose default edit mode and labels live preview as beta', async () => {
+    render(<App />);
+
+    fireEvent.click(screen.getByRole('button', { name: '设置' }));
+
+    expect(await screen.findByRole('dialog', { name: '设置' })).toBeVisible();
+    expect(screen.getByText('默认编辑模式')).toBeVisible();
+    expect(screen.getByRole('radio', { name: '实时预览 Beta' })).toBeChecked();
+    expect(screen.getByText(/实时预览还在开发中/)).toBeVisible();
+
+    fireEvent.click(screen.getByRole('radio', { name: '源码模式' }));
+    expect(screen.getByRole('radio', { name: '源码模式' })).toBeChecked();
+
+    fireEvent.click(screen.getByRole('button', { name: '关闭设置' }));
+    fireEvent.click(screen.getByRole('button', { name: '新建 Markdown' }));
+
+    expect(await screen.findByRole('textbox', { name: 'Markdown 源码' })).toBeVisible();
+    expect(localStorage.getItem('typica.defaultEditMode')).toBe('source');
+  });
+
   it('navigates back to the welcome page and forward to the opened document', async () => {
     (window as Window & { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__ = {};
     invokeMock.mockImplementation((command: string) => {
