@@ -3,6 +3,19 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 describe('desktop bundle/runtime configuration', () => {
+  it('runs frontend tests without Node experimental Web Storage shadowing jsdom localStorage', () => {
+    const packageJson = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8'));
+
+    expect(packageJson.scripts.test).toContain('NODE_OPTIONS="${NODE_OPTIONS:-} --no-experimental-webstorage"');
+    expect(packageJson.scripts.test).toContain('vitest run');
+  });
+
+  it('runs native Rust tests in an isolated Cargo target directory', () => {
+    const packageJson = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8'));
+
+    expect(packageJson.scripts['test:tauri']).toContain('CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-/tmp/typica-cargo-target}"');
+    expect(packageJson.scripts['test:tauri']).toContain('cargo test --manifest-path src-tauri/Cargo.toml');
+  });
 
   it('uses a quiet spinner-only boot fallback instead of prominent loading copy', () => {
     const indexHtml = readFileSync(new URL('./index.html', import.meta.url), 'utf8');
@@ -12,6 +25,14 @@ describe('desktop bundle/runtime configuration', () => {
     expect(indexHtml).not.toContain('Typica 正在启动…</h1>');
     expect(indexHtml).not.toContain('如果这行文字一直存在');
   });
+
+  it('uses an inline favicon so browser smoke tests do not report a missing favicon resource', () => {
+    const indexHtml = readFileSync(new URL('./index.html', import.meta.url), 'utf8');
+
+    expect(indexHtml).toContain('rel="icon"');
+    expect(indexHtml).toContain('data:image/svg+xml');
+  });
+
   it('builds frontend assets with relative paths for packaged Tauri app', () => {
     const viteConfig = readFileSync(new URL('./vite.config.ts', import.meta.url), 'utf8');
 
@@ -32,6 +53,18 @@ describe('desktop bundle/runtime configuration', () => {
     const mainWindow = tauriConfig.app.windows.find((window: { label?: string }) => window.label === 'main');
 
     expect(mainWindow?.dragDropEnabled).toBe(false);
+  });
+
+  it('builds a drag-to-Applications macOS DMG installer', () => {
+    const tauriConfig = JSON.parse(readFileSync(new URL('./src-tauri/tauri.conf.json', import.meta.url), 'utf8'));
+
+    expect(tauriConfig.bundle.targets).toEqual(expect.arrayContaining(['app', 'dmg']));
+  });
+
+  it('ad-hoc signs macOS app bundles so local release artifacts verify cleanly', () => {
+    const tauriConfig = JSON.parse(readFileSync(new URL('./src-tauri/tauri.conf.json', import.meta.url), 'utf8'));
+
+    expect(tauriConfig.bundle.macOS.signingIdentity).toBe('-');
   });
 
   it('registers Markdown file associations for Finder and Open With', () => {

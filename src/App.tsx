@@ -19,7 +19,6 @@ import {
 } from './features/file/recentMarkdownFiles';
 import { isMarkdownFileName } from './features/file/markdownFileRules';
 import { MarkdownRenderer } from './features/markdown/MarkdownRenderer';
-import { MarkdownCodeMirrorEditor } from './features/editor/MarkdownCodeMirrorEditor';
 import { sampleMarkdown } from './features/markdown/sampleMarkdown';
 import { extractToc } from './features/markdown/extractToc';
 import { ThemeProvider, useTheme } from './features/theme/ThemeProvider';
@@ -44,19 +43,7 @@ function firstMarkdownFile(files: FileList) {
   return Array.from(files).find((file) => isMarkdownFileName(file.name)) ?? null;
 }
 
-type AppMode = 'read' | 'edit' | 'source';
-type EditModePreference = 'edit' | 'source';
-
-const DEFAULT_EDIT_MODE_STORAGE_KEY = 'typica.defaultEditMode';
-
-function readDefaultEditMode(): EditModePreference {
-  if (typeof window === 'undefined') return 'edit';
-  return window.localStorage.getItem(DEFAULT_EDIT_MODE_STORAGE_KEY) === 'source' ? 'source' : 'edit';
-}
-
-function saveDefaultEditMode(mode: EditModePreference) {
-  window.localStorage.setItem(DEFAULT_EDIT_MODE_STORAGE_KEY, mode);
-}
+type AppMode = 'read' | 'source';
 
 type NavigationEntry = {
   document: MarkdownDocument;
@@ -84,7 +71,7 @@ declare global {
   }
 }
 
-type IconName = 'toc' | 'moon' | 'sun' | 'folder' | 'search' | 'edit' | 'reader' | 'back' | 'forward' | 'settings';
+type IconName = 'toc' | 'moon' | 'sun' | 'folder' | 'search' | 'edit' | 'reader' | 'back' | 'forward';
 
 function ChromeIcon({ name, ...props }: { name: IconName } & SVGProps<SVGSVGElement>) {
   const paths: Record<IconName, ReactNode> = {
@@ -136,19 +123,6 @@ function ChromeIcon({ name, ...props }: { name: IconName } & SVGProps<SVGSVGElem
     ),
     back: <path d="m15 5-7 7 7 7" />,
     forward: <path d="m9 5 7 7-7 7" />,
-    settings: (
-      <>
-        <circle cx="12" cy="12" r="3" />
-        <path d="M12 2.8v2" />
-        <path d="M12 19.2v2" />
-        <path d="m4.9 4.9 1.4 1.4" />
-        <path d="m17.7 17.7 1.4 1.4" />
-        <path d="M2.8 12h2" />
-        <path d="M19.2 12h2" />
-        <path d="m4.9 19.1 1.4-1.4" />
-        <path d="m17.7 6.3 1.4-1.4" />
-      </>
-    ),
   };
 
   return (
@@ -171,8 +145,6 @@ function ReaderApp() {
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [dropActive, setDropActive] = useState(false);
   const [topChromeHidden, setTopChromeHidden] = useState(false);
-  const [settingsOpen, setSettingsOpen] = useState(false);
-  const [defaultEditMode, setDefaultEditMode] = useState<EditModePreference>(() => readDefaultEditMode());
   const [mode, setMode] = useState<AppMode>('read');
   const modeRef = useRef<AppMode>('read');
   const [draftContent, setDraftContent] = useState(sampleDocument.content);
@@ -357,19 +329,14 @@ function ReaderApp() {
       document: createUntitledDocument(),
       draftContent: '',
       isDirty: false,
-      mode: defaultEditMode,
+      mode: 'source',
     };
     const entries = [...navigationEntriesRef.current];
     entries[navigationIndexRef.current] = currentNavigationEntry();
     const nextEntries = [...entries.slice(0, navigationIndexRef.current + 1), nextEntry];
     applyNavigationEntry(nextEntry);
     publishNavigationState(nextEntries, nextEntries.length - 1);
-  }, [applyNavigationEntry, currentNavigationEntry, defaultEditMode, publishNavigationState]);
-
-  const updateDefaultEditMode = useCallback((nextMode: EditModePreference) => {
-    setDefaultEditMode(nextMode);
-    saveDefaultEditMode(nextMode);
-  }, []);
+  }, [applyNavigationEntry, currentNavigationEntry, publishNavigationState]);
 
   const handleTocNavigate = useCallback(() => {
     tocJumpHideUntilRef.current = Date.now() + 900;
@@ -685,22 +652,11 @@ function ReaderApp() {
             aria-label={mode !== 'read' ? '阅读' : '编辑'}
             title={mode !== 'read' ? '阅读模式' : '编辑模式'}
             onClick={() => {
-              changeMode(modeRef.current === 'read' ? defaultEditMode : 'read');
+              changeMode(modeRef.current === 'read' ? 'source' : 'read');
             }}
           >
             <ChromeIcon name={mode !== 'read' ? 'reader' : 'edit'} className="chrome-icon" />
           </button>
-          {mode !== 'read' ? (
-            <button
-              type="button"
-              className={`mode-button${mode === 'source' ? ' is-active' : ''}`}
-              aria-label={mode === 'source' ? '切换到实时预览编辑' : '切换到源码编辑'}
-              title={mode === 'source' ? '实时预览编辑' : '源码编辑'}
-              onClick={() => changeMode(modeRef.current === 'source' ? 'edit' : 'source')}
-            >
-              {mode === 'source' ? '实时预览' : '源码'}
-            </button>
-          ) : null}
           {isDirty ? <span className="dirty-indicator">未保存</span> : null}
           {mode !== 'read' ? (
             <button type="button" className="save-button" disabled={!canSave || isSaving} onClick={() => void handleSave()}>
@@ -740,65 +696,12 @@ function ReaderApp() {
           >
             <ChromeIcon name={themeIcon} className="chrome-icon" />
           </button>
-          <button
-            type="button"
-            className="icon-button"
-            aria-label="设置"
-            title="设置"
-            onClick={() => setSettingsOpen(true)}
-          >
-            <ChromeIcon name="settings" className="chrome-icon" />
-          </button>
           <button type="button" className="open-file-button" onClick={handleOpenFile}>
             <ChromeIcon name="folder" className="chrome-icon" />
             <span>选择文件</span>
           </button>
         </div>
       </header>
-
-      {settingsOpen ? (
-        <section className="settings-backdrop" role="presentation" onMouseDown={() => setSettingsOpen(false)}>
-          <div
-            className="settings-dialog"
-            role="dialog"
-            aria-modal="true"
-            aria-label="设置"
-            onMouseDown={(event) => event.stopPropagation()}
-          >
-            <div className="settings-header">
-              <div>
-                <span className="eyebrow">Preferences</span>
-                <h2>设置</h2>
-              </div>
-              <button type="button" className="icon-button" aria-label="关闭设置" onClick={() => setSettingsOpen(false)}>
-                ×
-              </button>
-            </div>
-            <fieldset className="settings-fieldset">
-              <legend>默认编辑模式</legend>
-              <label className="settings-option">
-                <input
-                  type="radio"
-                  name="default-edit-mode"
-                  checked={defaultEditMode === 'edit'}
-                  onChange={() => updateDefaultEditMode('edit')}
-                />
-                <span>实时预览 <strong className="beta-pill">Beta</strong></span>
-              </label>
-              <p className="settings-help">实时预览还在开发中，适合轻量修改；遇到点选不准或复杂 Markdown，建议切到源码模式。</p>
-              <label className="settings-option">
-                <input
-                  type="radio"
-                  name="default-edit-mode"
-                  checked={defaultEditMode === 'source'}
-                  onChange={() => updateDefaultEditMode('source')}
-                />
-                <span>源码模式</span>
-              </label>
-            </fieldset>
-          </div>
-        </section>
-      ) : null}
 
       {searchOpen && mode === 'read' ? (
         <section className="search-popover" role="search" aria-label="当前文档搜索">
@@ -907,14 +810,7 @@ function ReaderApp() {
           </section>
         ) : (
           <>
-            {mode === 'edit' ? (
-              <MarkdownCodeMirrorEditor
-                content={draftContent}
-                onChange={updateDraftContent}
-              />
-            ) : (
-              <MarkdownRenderer content={renderedContent} baseDir={document.baseDir} theme={theme} articleRef={articleRef} />
-            )}
+            <MarkdownRenderer content={renderedContent} baseDir={document.baseDir} theme={theme} articleRef={articleRef} />
             <Toc items={tocItems} activeId={activeId} visible={tocVisible} onNavigate={handleTocNavigate} />
           </>
         )}

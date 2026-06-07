@@ -1,7 +1,7 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
   "productName": "Typica",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "identifier": "com.zuiyou.typica",
   "build": {
     "beforeDevCommand": "npm run dev",
@@ -34,8 +34,11 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["app"],
+    "targets": ["app", "dmg"],
     "icon": ["icons/icon.png"],
+    "macOS": {
+      "signingIdentity": "-"
+    },
     "fileAssociations": [
       {
         "ext": ["md", "markdown", "mdown", "mkd"],
