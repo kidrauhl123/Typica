@@ -23,7 +23,7 @@
 当前本地 release 产物：
 
 ```text
-dist-release/Typica-0.1.0-macos-arm64.dmg
+dist-release/Typica-0.1.1-macos-arm64.dmg
 ```
 
 打开 DMG 后把 `Typica.app` 拖到 `Applications`，然后：

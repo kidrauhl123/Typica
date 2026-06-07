@@ -1,6 +1,6 @@
 [package]
 name = "typica"
-version = "0.1.0"
+version = "0.1.1"
 description = "A Typora-like lightweight Markdown reader and editor"
 authors = ["zuiyou"]
 edition = "2021"
