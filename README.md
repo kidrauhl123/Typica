@@ -13,7 +13,7 @@
 - 低干扰顶部栏、右侧目录、当前文档搜索（`Cmd/Ctrl+F`）
 - 最近打开文件列表
 - 当前文件外部修改后自动刷新
-- 轻编辑模式、`Cmd/Ctrl+S` 安全保存、另存为新 Markdown
+- 源码编辑模式、`Cmd/Ctrl+S` 安全保存、另存为新 Markdown
 - 代码块复制按钮
 
 ## 安装 / 使用
@@ -23,10 +23,10 @@
 当前本地 release 产物：
 
 ```text
-dist-release/Typica-0.1.0-macos.zip
+dist-release/Typica-0.1.0-macos-arm64.dmg
 ```
 
-解压后把 `Typica.app` 拖到 `/Applications`，然后：
+打开 DMG 后把 `Typica.app` 拖到 `Applications`，然后：
 
 1. 右键任意 `.md` 文件 → `打开方式` → `Typica`。
 2. 如需默认双击打开：选中 `.md` 文件 → `显示简介` → `打开方式` 选择 `Typica` → `全部更改…`。
@@ -46,6 +46,7 @@ dist-release/Typica-0.1.0-macos.zip
 npm install
 npm run dev
 npm run test
+npm run test:tauri
 npm run build
 npm run tauri:build
 ```
@@ -62,7 +63,7 @@ export PATH=/Users/zuiyou/.nvm/versions/node/v24.15.0/bin:$HOME/.cargo/bin:$PATH
 npm run check
 npm run test
 npm run build
-cargo test --manifest-path src-tauri/Cargo.toml
+npm run test:tauri
 npm run tauri:build
 ```
 
